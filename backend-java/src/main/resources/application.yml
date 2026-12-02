@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: repuestos-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/repuestos}
+    username: ${DB_USER:repuestos}
+    password: ${DB_PASSWORD:repuestos}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      # El esquema lo gobierna Flyway. Nunca dejar update/create en produccion.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  mvc:
+    problemdetails:
+      enabled: true
+
+app:
+  jwt:
+    # Cambiar en produccion (>= 32 bytes). NUNCA versionar el valor real.
+    secret: ${JWT_SECRET:dev-secret-cambiar-en-produccion-32bytes!!}
+    access-ttl: PT30M
+    refresh-ttl: P7D
+
+server:
+  port: ${PORT:8080}
+
+logging:
+  level:
+    org.flywaydb: INFO

@@ -1,0 +1,16 @@
+{
+  "name": "importadora-repuestos",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "shared-types",
+    "web-admin-ts",
+    "mobile-app-ts"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "expo-dev-client": "~5.0.20"
+  }
+}

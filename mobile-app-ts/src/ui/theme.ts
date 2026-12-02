@@ -1,0 +1,83 @@
+import { StyleSheet } from 'react-native';
+
+export const colors = {
+  background: '#f8fafc',
+  card: '#ffffff',
+  text: '#0f172a',
+  muted: '#475569',
+  primary: '#1d4ed8',
+  primaryDark: '#1e40af',
+  border: '#e2e8f0',
+  danger: '#b91c1c',
+  dangerSoft: '#fef2f2',
+  success: '#047857',
+  successSoft: '#ecfdf5',
+};
+
+/** Botones grandes y texto legible: usuarios sin experiencia tecnica (§2). */
+export const ui = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 16, gap: 12 },
+  title: { fontSize: 26, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 16, color: colors.muted },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    gap: 4,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 17,
+    color: colors.text,
+    backgroundColor: colors.card,
+  },
+  label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: 4 },
+  button: {
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  buttonDisabled: { opacity: 0.5 },
+  buttonText: { color: '#ffffff', fontSize: 17, fontWeight: '600' },
+  buttonSecondary: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    backgroundColor: colors.card,
+  },
+  buttonSecondaryText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  error: {
+    backgroundColor: colors.dangerSoft,
+    color: colors.danger,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 15,
+  },
+  ok: {
+    backgroundColor: colors.successSoft,
+    color: colors.success,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 15,
+  },
+  badge: {
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    minWidth: 22,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    alignItems: 'center',
+  },
+  badgeText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+});
