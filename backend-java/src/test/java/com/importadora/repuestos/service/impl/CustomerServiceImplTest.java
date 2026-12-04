@@ -50,7 +50,7 @@ class CustomerServiceImplTest {
     @Test
     void createRequiresPin() {
         CustomerRequest request = new CustomerRequest(
-                "Tienda Demo", null, null, BigDecimal.ZERO, null, true);
+                "Tienda Demo", null, null, null, BigDecimal.ZERO, null, true);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(BadRequestException.class)
@@ -61,7 +61,7 @@ class CustomerServiceImplTest {
     void createRejectsDuplicateCarnet() {
         when(customers.existsByCarnet("1234567")).thenReturn(true);
         CustomerRequest request = new CustomerRequest(
-                "Tienda Demo", null, "1234567", BigDecimal.ZERO, "1234", true);
+                "Tienda Demo", null, null, "1234567", BigDecimal.ZERO, "1234", true);
 
         assertThatThrownBy(() -> service.create(request))
                 .isInstanceOf(ConflictException.class)
@@ -74,7 +74,7 @@ class CustomerServiceImplTest {
         when(customers.save(any(CustomerEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         CustomerRequest request = new CustomerRequest(
-                "  Tienda Demo  ", "+59170000000", "1234567-CB", BigDecimal.TEN, "1234", true);
+                "  Tienda Demo  ", null, "+59170000000", "1234567-CB", BigDecimal.TEN, "1234", true);
 
         CustomerResponse response = service.create(request);
 
@@ -85,9 +85,20 @@ class CustomerServiceImplTest {
     }
 
     @Test
+    void createStoresNullZoneWhenBlank() {
+        when(customers.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CustomerResponse created = service.create(new CustomerRequest(
+                "Tienda Demo", "  ", null, "1234567", new BigDecimal("500"),
+                "1234", true));
+
+        assertThat(created.zone()).isNull();
+    }
+
+    @Test
     void approverListOmitsBalances() {
         CustomerEntity customer = CustomerEntity.create(
-                "Tienda Demo", null, null, new BigDecimal("500.00"), "hash", true);
+                "Tienda Demo", null, null, null, new BigDecimal("500.00"), "hash", true);
         PageRequest pageable = PageRequest.of(0, 20);
         when(customers.searchAdmin("", true, pageable))
                 .thenReturn(new PageImpl<>(List.of(customer), pageable, 1));
@@ -115,11 +126,11 @@ class CustomerServiceImplTest {
     @Test
     void updateRejectsDuplicateCarnet() {
         CustomerEntity customer = CustomerEntity.create(
-                "Tienda Demo", null, null, BigDecimal.ZERO, "hash", true);
+                "Tienda Demo", null, null, null, BigDecimal.ZERO, "hash", true);
         when(customers.findById(1L)).thenReturn(Optional.of(customer));
         when(customers.existsByCarnetAndIdNot("7654321", 1L)).thenReturn(true);
         CustomerRequest request = new CustomerRequest(
-                "Tienda Demo", null, "7654321", BigDecimal.ZERO, null, true);
+                "Tienda Demo", null, null, "7654321", BigDecimal.ZERO, null, true);
 
         assertThatThrownBy(() -> service.update(1L, request))
                 .isInstanceOf(ConflictException.class);

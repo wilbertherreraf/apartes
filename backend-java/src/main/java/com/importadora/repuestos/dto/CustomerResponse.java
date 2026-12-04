@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 public record CustomerResponse(
         Long id,
         String ownerName,
+        String zone,
         String phone,
         String carnet,
         BigDecimal informativeCreditLimit,

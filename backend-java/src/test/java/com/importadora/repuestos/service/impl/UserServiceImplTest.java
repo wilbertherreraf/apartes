@@ -110,7 +110,7 @@ class UserServiceImplTest {
     @Test
     void customerReferenceMustBeActive() {
         CustomerEntity customer = CustomerEntity.create(
-                "Tienda Demo", null, null, BigDecimal.ZERO, "hash", false);
+                "Tienda Demo", null, null, null, BigDecimal.ZERO, "hash", false);
         when(customers.findById(1L)).thenReturn(Optional.of(customer));
         UserRequest request = new UserRequest(
                 "tienda@demo.local", "CUSTOMER", true, "Cambiar123!", 1L, null);

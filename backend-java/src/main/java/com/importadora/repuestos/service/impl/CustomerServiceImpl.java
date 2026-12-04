@@ -105,6 +105,7 @@ public class CustomerServiceImpl implements CustomerService {
 
         CustomerEntity customer = CustomerEntity.create(
                 request.ownerName().trim(),
+                normalizeOptional(request.zone()),
                 normalizeOptional(request.phone()),
                 carnet,
                 request.informativeCreditLimit() == null
@@ -128,6 +129,7 @@ public class CustomerServiceImpl implements CustomerService {
 
         customer.update(
                 request.ownerName().trim(),
+                normalizeOptional(request.zone()),
                 normalizeOptional(request.phone()),
                 carnet,
                 request.informativeCreditLimit() == null
@@ -157,6 +159,7 @@ public class CustomerServiceImpl implements CustomerService {
         return new CustomerResponse(
                 customer.getId(),
                 customer.getOwnerName(),
+                customer.getZone(),
                 customer.getPhone(),
                 customer.getCarnet(),
                 withBalances ? customer.getInformativeCreditLimit() : null,

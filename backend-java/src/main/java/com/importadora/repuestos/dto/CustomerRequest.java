@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 public record CustomerRequest(
         @NotBlank @Size(min = 2, max = 100, message = "ownerName debe tener entre 2 y 100 caracteres")
         String ownerName,
+        String zone,
         @Pattern(regexp = "^(\\+591)?[0-9]{7,8}$", message = "phone debe ser 7-8 digitos con +591 opcional")
         String phone,
         @Pattern(regexp = "^[0-9]{6,8}(-[A-Z]{1,2})?$", message = "carnet debe ser 6-8 digitos con extension opcional")

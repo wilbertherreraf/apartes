@@ -23,6 +23,9 @@ public class CustomerEntity {
     @Column(name = "owner_name", nullable = false)
     private String ownerName;
 
+    /** Zona del cliente; opcional, vacio se guarda como NULL. */
+    private String zone;
+
     private String phone;
 
     private String carnet;
@@ -45,6 +48,7 @@ public class CustomerEntity {
 
     public static CustomerEntity create(
             String ownerName,
+            String zone,
             String phone,
             String carnet,
             BigDecimal informativeCreditLimit,
@@ -52,6 +56,7 @@ public class CustomerEntity {
             boolean active) {
         CustomerEntity customer = new CustomerEntity();
         customer.ownerName = ownerName;
+        customer.zone = zone;
         customer.phone = phone;
         customer.carnet = carnet;
         customer.informativeCreditLimit = informativeCreditLimit;
@@ -63,11 +68,13 @@ public class CustomerEntity {
 
     public void update(
             String ownerName,
+            String zone,
             String phone,
             String carnet,
             BigDecimal informativeCreditLimit,
             boolean active) {
         this.ownerName = ownerName;
+        this.zone = zone;
         this.phone = phone;
         this.carnet = carnet;
         this.informativeCreditLimit = informativeCreditLimit;
@@ -89,6 +96,10 @@ public class CustomerEntity {
 
     public String getOwnerName() {
         return ownerName;
+    }
+
+    public String getZone() {
+        return zone;
     }
 
     public String getPhone() {

@@ -50,7 +50,7 @@ class AdminCustomerControllerTest {
     void approverListOmitsBalanceAndPinKeys() throws Exception {
         Page<CustomerResponse> page = new PageImpl<>(
                 List.of(new CustomerResponse(
-                        1L, "Tienda Demo", "+59170000000", "1234567", null, null, true)),
+                        1L, "Tienda Demo", null, "+59170000000", "1234567", null, null, true)),
                 PageRequest.of(0, 20), 1);
         when(customerService.list(any(), any(), any(), anyInt(), anyInt())).thenReturn(page);
 
@@ -138,7 +138,7 @@ class AdminCustomerControllerTest {
     @Test
     void adminCreatesCustomer() throws Exception {
         when(customerService.create(any())).thenReturn(new CustomerResponse(
-                7L, "Tienda Demo", null, "1234567", BigDecimal.ZERO,
+                7L, "Tienda Demo", null, null, "1234567", BigDecimal.ZERO,
                 BigDecimal.ZERO, true));
 
         mockMvc.perform(post("/api/admin/customers")

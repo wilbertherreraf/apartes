@@ -19,7 +19,7 @@ export type OrderType = (typeof ORDER_TYPES)[number];
 export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const RESERVATION_STATUSES = ['PENDING', 'CONFIRMED', 'EXPIRED', 'CANCELLED'] as const;
+export const RESERVATION_STATUSES = ['PENDING', 'CONFIRMED', 'EXPIRED', 'CANCELLED', 'FULFILLED'] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 export const SAMPLE_STATUSES = ['CONSIGNMENT', 'SOLD', 'RETURNED'] as const;
@@ -28,11 +28,11 @@ export type SampleStatus = (typeof SAMPLE_STATUSES)[number];
 export const CREDIT_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type CreditStatus = (typeof CREDIT_STATUSES)[number];
 
-export const STOCK_LOCATIONS = ['MAIN_STORE', 'REGIONAL_DISTRIBUTOR', 'IN_TRANSIT'] as const;
-export type StockLocation = (typeof STOCK_LOCATIONS)[number];
+export const STOCK_LOCATION_TYPES = ['MAIN_STORE', 'REGIONAL_DISTRIBUTOR', 'IN_TRANSIT'] as const;
+export type StockLocation = (typeof STOCK_LOCATION_TYPES)[number];
 
-export const MOVEMENT_TYPES = ['ENTRY', 'EXIT', 'REENTRY', 'TRANSFER'] as const;
-export type MovementType = (typeof MOVEMENT_TYPES)[number];
+export const INVENTORY_MOVEMENT_TYPES = ['ENTRY', 'EXIT', 'REENTRY', 'TRANSFER'] as const;
+export type MovementType = (typeof INVENTORY_MOVEMENT_TYPES)[number];
 
 export const PAYMENT_METHODS = ['CASH', 'QR', 'TRANSFER'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -67,6 +67,7 @@ export interface Page<T> {
 export interface CustomerResponse {
   id: number;
   ownerName: string;
+  zone: string | null;
   phone: string | null;
   carnet: string | null;
   active: boolean;
