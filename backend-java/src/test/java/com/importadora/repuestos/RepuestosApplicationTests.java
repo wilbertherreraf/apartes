@@ -1,11 +1,13 @@
 package com.importadora.repuestos;
 
+import com.importadora.repuestos.repository.AppSettingRepository;
 import com.importadora.repuestos.repository.CreditRequestRepository;
 import com.importadora.repuestos.repository.CustomerRepository;
 import com.importadora.repuestos.repository.CustodyLogRepository;
 import com.importadora.repuestos.repository.ExternalSupplierRepository;
 import com.importadora.repuestos.repository.ImportDocumentRepository;
 import com.importadora.repuestos.repository.ImportProfileRepository;
+import com.importadora.repuestos.repository.InventoryMovementRepository;
 import com.importadora.repuestos.repository.MasterProductRepository;
 import com.importadora.repuestos.repository.OrderLineRepository;
 import com.importadora.repuestos.repository.OrderRepository;
@@ -13,8 +15,10 @@ import com.importadora.repuestos.repository.PaymentRepository;
 import com.importadora.repuestos.repository.PriceHistoryRepository;
 import com.importadora.repuestos.repository.RefreshTokenRepository;
 import com.importadora.repuestos.repository.RegionalDistributorRepository;
+import com.importadora.repuestos.repository.ReservationRepository;
 import com.importadora.repuestos.repository.SampleRepository;
 import com.importadora.repuestos.repository.StagingProductRepository;
+import com.importadora.repuestos.repository.StockRepository;
 import com.importadora.repuestos.repository.SupplierReferenceRepository;
 import com.importadora.repuestos.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -86,6 +90,18 @@ class RepuestosApplicationTests {
 
     @MockitoBean
     private CustodyLogRepository custodyLogRepository;
+
+    @MockitoBean
+    private StockRepository stockRepository;
+
+    @MockitoBean
+    private InventoryMovementRepository inventoryMovementRepository;
+
+    @MockitoBean
+    private ReservationRepository reservationRepository;
+
+    @MockitoBean
+    private AppSettingRepository appSettingRepository;
 
     @Test
     void contextLoads() {

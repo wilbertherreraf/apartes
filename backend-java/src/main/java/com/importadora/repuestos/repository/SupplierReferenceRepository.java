@@ -12,6 +12,8 @@ public interface SupplierReferenceRepository extends JpaRepository<SupplierRefer
 
     Optional<SupplierReferenceEntity> findByProductIdAndIsCurrentTrue(Long productId);
 
+    List<SupplierReferenceEntity> findByProductIdInAndIsCurrentTrue(Collection<Long> productIds);
+
     @Query("""
             select sr.productId, sr.salePriceBs
             from SupplierReferenceEntity sr

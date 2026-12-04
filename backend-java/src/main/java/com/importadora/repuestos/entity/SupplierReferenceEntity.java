@@ -75,6 +75,10 @@ public class SupplierReferenceEntity {
         return id;
     }
 
+    public Long getDocumentId() {
+        return documentId;
+    }
+
     public Long getProductId() {
         return productId;
     }
