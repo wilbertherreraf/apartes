@@ -66,6 +66,20 @@ public class MasterProductEntity {
         this.referenceOem = referenceOem;
     }
 
+    /** Edicion manual del ABM: `internal_code` es inmutable y no se toca aqui. */
+    public void update(
+            String description,
+            String brand,
+            String compatibleVehicle,
+            String referenceOem,
+            boolean active) {
+        this.description = description;
+        this.brand = brand;
+        this.compatibleVehicle = compatibleVehicle;
+        this.referenceOem = referenceOem;
+        this.active = active;
+    }
+
     public Long getId() {
         return id;
     }

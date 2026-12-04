@@ -124,7 +124,7 @@ public class SampleServiceImpl implements SampleService {
         return new SampleSummary(
                 sample.getId(),
                 sample.getCustomerId(),
-                customer == null ? null : customer.getName(),
+                customer == null ? null : customer.getOwnerName(),
                 sample.getProductId(),
                 product == null ? null : product.getInternalCode(),
                 product == null ? null : product.getDescription(),

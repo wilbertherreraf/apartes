@@ -11,5 +11,6 @@ public record PaymentSummary(
         BigDecimal amountBs,
         String method,
         String reference,
-        Instant paymentDate) {
+        Instant paymentDate,
+        boolean voided) {
 }

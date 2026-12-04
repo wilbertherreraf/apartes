@@ -121,7 +121,7 @@ class SampleServiceImplTest {
 
     private static CustomerEntity customerName() {
         CustomerEntity customer = mock(CustomerEntity.class);
-        when(customer.getName()).thenReturn("Tienda Demo");
+        when(customer.getOwnerName()).thenReturn("Tienda Demo");
         return customer;
     }
 

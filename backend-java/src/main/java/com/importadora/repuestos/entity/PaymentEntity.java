@@ -10,8 +10,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * Pago recibido de un cliente. Solo registro: NO altera customers.current_balance
- * (el saldo sigue siendo informativo y manual, AGENTS.md §4).
+ * Pago recibido de un cliente. La anulacion es logica (`voided`): conserva
+ * trazabilidad y no existe borrado fisico.
  */
 @Entity
 @Table(name = "payments")
@@ -42,6 +42,9 @@ public class PaymentEntity {
 
     private String reference;
 
+    @Column(nullable = false)
+    private boolean voided;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -53,16 +56,36 @@ public class PaymentEntity {
             Long orderId,
             BigDecimal amountBs,
             String method,
-            String reference) {
+            String reference,
+            Instant paymentDate) {
         PaymentEntity payment = new PaymentEntity();
         payment.customerId = customerId;
         payment.orderId = orderId;
         payment.amountBs = amountBs;
         payment.method = method;
         payment.reference = reference;
-        payment.paymentDate = Instant.now();
-        payment.createdAt = payment.paymentDate;
+        payment.paymentDate = paymentDate;
+        payment.voided = false;
+        payment.createdAt = Instant.now();
         return payment;
+    }
+
+    public void update(
+            Long orderId,
+            BigDecimal amountBs,
+            String method,
+            String reference,
+            Instant paymentDate) {
+        this.orderId = orderId;
+        this.amountBs = amountBs;
+        this.method = method;
+        this.reference = reference;
+        this.paymentDate = paymentDate;
+    }
+
+    /** Anulacion logica: conserva el registro para auditoria. */
+    public void voidIt() {
+        this.voided = true;
     }
 
     public Long getId() {
@@ -85,11 +108,23 @@ public class PaymentEntity {
         return method;
     }
 
+    public Long getReceivedByDistributorId() {
+        return receivedByDistributorId;
+    }
+
     public Instant getPaymentDate() {
         return paymentDate;
     }
 
     public String getReference() {
         return reference;
+    }
+
+    public boolean isVoided() {
+        return voided;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }

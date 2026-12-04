@@ -26,8 +26,36 @@ export const PANEL_MODULES: PanelModule[] = [
   {
     path: '/products',
     to: '/products',
-    label: 'Catálogo',
-    description: 'Buscar por referencia, marca o vehículo compatible.',
+    label: 'Productos',
+    description: 'ABM de productos maestros: código, descripción, marca y estado.',
+    roles: ['ADMIN', 'APPROVER'],
+  },
+  {
+    path: '/customers',
+    to: '/customers',
+    label: 'Clientes',
+    description: 'ABM de tiendas: propietario, teléfono, carnet y crédito.',
+    roles: ['ADMIN', 'APPROVER'],
+  },
+  {
+    path: '/suppliers',
+    to: '/suppliers',
+    label: 'Proveedores',
+    description: 'ABM de proveedores externos (Panamá, Chile, China).',
+    roles: ['ADMIN', 'APPROVER'],
+  },
+  {
+    path: '/distributors',
+    to: '/distributors',
+    label: 'Distribuidores',
+    description: 'ABM de distribuidores regionales y su zona.',
+    roles: ['ADMIN', 'APPROVER'],
+  },
+  {
+    path: '/users',
+    to: '/users',
+    label: 'Usuarios',
+    description: 'ABM de usuarios, roles y accesos del panel.',
     roles: ['ADMIN'],
   },
   {

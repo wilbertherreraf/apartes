@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** Usuario del sistema. `password_hash` nunca sale en una respuesta. */
 @Entity
 @Table(name = "users")
 public class UserEntity {
@@ -32,6 +33,43 @@ public class UserEntity {
 
     @Column(name = "distributor_id")
     private Long distributorId;
+
+    protected UserEntity() {
+    }
+
+    public static UserEntity create(
+            String email,
+            String passwordHash,
+            String role,
+            boolean active,
+            Long customerId,
+            Long distributorId) {
+        UserEntity user = new UserEntity();
+        user.email = email;
+        user.passwordHash = passwordHash;
+        user.role = role;
+        user.active = active;
+        user.customerId = customerId;
+        user.distributorId = distributorId;
+        return user;
+    }
+
+    public void update(
+            String email,
+            String role,
+            boolean active,
+            Long customerId,
+            Long distributorId) {
+        this.email = email;
+        this.role = role;
+        this.active = active;
+        this.customerId = customerId;
+        this.distributorId = distributorId;
+    }
+
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 
     public Long getId() {
         return id;

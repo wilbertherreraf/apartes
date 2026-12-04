@@ -8,10 +8,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Solo ADMIN asigna pedidos, por eso tambien es el unico que lista. */
+/** Distribuidores activos: ADMIN asigna pedidos; DISTRIBUTOR consulta los suyos. */
 @RestController
 @RequestMapping("/api/distributors")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN','DISTRIBUTOR')")
 public class DistributorController {
 
     private final DistributorService distributorService;

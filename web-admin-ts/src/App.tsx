@@ -5,6 +5,7 @@ import AppShell from './components/AppShell';
 import { canOpen } from './lib/modules';
 import { currentRole } from './lib/session';
 import CreditRequests from './views/CreditRequests';
+import Customers from './views/Customers';
 import Dashboard from './views/Dashboard';
 import ImportNew from './views/ImportNew';
 import ImportPreview from './views/ImportPreview';
@@ -12,6 +13,9 @@ import Login from './views/Login';
 import Orders from './views/Orders';
 import Payments from './views/Payments';
 import Products from './views/Products';
+import RegionalDistributors from './views/RegionalDistributors';
+import Suppliers from './views/Suppliers';
+import Users from './views/Users';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   return hasToken() ? <>{children}</> : <Navigate to="/login" replace />;
@@ -61,6 +65,38 @@ export default function App() {
           element={
             <RequireRole>
               <Products />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="customers"
+          element={
+            <RequireRole>
+              <Customers />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="suppliers"
+          element={
+            <RequireRole>
+              <Suppliers />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="distributors"
+          element={
+            <RequireRole>
+              <RegionalDistributors />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <RequireRole>
+              <Users />
             </RequireRole>
           }
         />

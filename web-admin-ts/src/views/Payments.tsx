@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { PaymentMethod, SampleStatus } from '@importadora/shared-types';
 import { searchCustomers, type CustomerSummary } from '../api/customers';
 import { messageOf } from '../api/errors';
-import { createPayment, listPayments, type PaymentSummary } from '../api/payments';
+import { createPayment, listAdminPayments, listPayments, updatePayment, voidPayment, type PaymentSummary } from '../api/payments';
 import { searchProducts, type ProductSummary } from '../api/products';
 import {
   createSample,
@@ -60,6 +60,12 @@ export default function Payments() {
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [reference, setReference] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
+  const [showVoided, setShowVoided] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<PaymentSummary | null>(null);
+  const [editAmount, setEditAmount] = useState('');
+  const [editMethod, setEditMethod] = useState<PaymentMethod>('CASH');
+  const [editReference, setEditReference] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [samples, setSamples] = useState<SampleSummary[]>([]);
   const [sampleTotal, setSampleTotal] = useState(0);
@@ -83,7 +89,10 @@ export default function Payments() {
 
   useEffect(() => {
     let cancelled = false;
-    listPayments()
+    const request = isAdmin
+      ? listAdminPayments('', showVoided, 0, 20)
+      : listPayments();
+    request
       .then((result) => {
         if (cancelled) {
           return;
@@ -117,7 +126,7 @@ export default function Payments() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey, isAdmin]);
+  }, [reloadKey, isAdmin, showVoided]);
 
   function refresh(message: string): void {
     setNotice(message);
@@ -220,6 +229,59 @@ export default function Payments() {
     }
   }
 
+  function startEditPayment(payment: PaymentSummary): void {
+    setEditingPayment(payment);
+    setEditAmount(String(payment.amountBs));
+    setEditMethod(payment.method);
+    setEditReference(payment.reference ?? '');
+    setNotice(null);
+  }
+
+  async function handleEditPayment(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (editingPayment === null) {
+      return;
+    }
+    const value = numberOrNull(editAmount);
+    if (value === null || value <= 0) {
+      setError('El monto debe ser mayor a cero');
+      return;
+    }
+    setSavingEdit(true);
+    setError(null);
+    try {
+      await updatePayment(editingPayment.id, {
+        orderId: editingPayment.orderId,
+        amountBs: value,
+        method: editMethod,
+        reference: editReference.trim() === '' ? null : editReference.trim(),
+        paymentDate: editingPayment.paymentDate,
+      });
+      setEditingPayment(null);
+      refresh('Cobro actualizado. Se recalculó el saldo del cliente.');
+    } catch (err: unknown) {
+      setError(messageOf(err));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleVoidPayment(payment: PaymentSummary): Promise<void> {
+    if (!window.confirm(`¿Anular el cobro #${payment.id}? No se puede revertir.`)) {
+      return;
+    }
+    setActionId(payment.id);
+    setError(null);
+    try {
+      await voidPayment(payment.id);
+      refresh('Cobro anulado. Se recalculó el saldo del cliente.');
+    } catch (err: unknown) {
+      setError(messageOf(err));
+    } finally {
+      setActionId(null);
+    }
+  }
+
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
       <h1 className="text-3xl font-bold text-slate-900">Cobros y muestras</h1>
@@ -284,7 +346,7 @@ export default function Payments() {
               <option value="">Elegí un cliente</option>
               {customers.map((customer) => (
                 <option key={customer.id} value={customer.id}>
-                  {customer.name}
+                  {customer.ownerName}
                 </option>
               ))}
             </select>
@@ -339,8 +401,88 @@ export default function Payments() {
           )}
 
           <div>
-            <h2 className="text-xl font-semibold text-slate-900">Últimos cobros</h2>
-            <p className="mt-1 text-sm text-slate-500">{paymentTotal} cobro(s) registrados</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-semibold text-slate-900">Últimos cobros</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {paymentTotal} cobro(s) {isAdmin && showVoided ? 'anulados' : 'vigentes'}
+                </p>
+              </div>
+              {isAdmin && (
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={showVoided}
+                    onChange={(event) => setShowVoided(event.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  Ver anulados
+                </label>
+              )}
+            </div>
+
+            {editingPayment !== null && (
+              <form
+                onSubmit={(event) => void handleEditPayment(event)}
+                className="mt-4 rounded-2xl border border-slate-300 bg-white p-4"
+              >
+                <h3 className="text-base font-semibold text-slate-900">
+                  Editar cobro #{editingPayment.id}
+                </h3>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-medium text-slate-800">
+                    Monto (Bs)
+                    <input
+                      inputMode="decimal"
+                      value={editAmount}
+                      onChange={(event) => setEditAmount(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="block text-sm font-medium text-slate-800">
+                    Forma de pago
+                    <select
+                      value={editMethod}
+                      onChange={(event) =>
+                        setEditMethod(event.target.value as PaymentMethod)
+                      }
+                      className={inputClass}
+                    >
+                      {METHODS.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-sm font-medium text-slate-800 sm:col-span-2">
+                    Referencia
+                    <input
+                      value={editReference}
+                      onChange={(event) => setEditReference(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {savingEdit ? 'Guardando…' : 'Guardar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPayment(null)}
+                    className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+
             {payments.length === 0 && (
               <p className="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-slate-500">
                 Todavía no hay cobros.
@@ -352,13 +494,47 @@ export default function Payments() {
                   <div>
                     <p className="text-base font-medium text-slate-900">
                       {payment.customerName ?? `Cliente #${payment.customerId}`}
+                      {payment.voided && (
+                        <span className="ml-2 rounded-lg bg-red-100 px-2 py-0.5 text-xs font-medium text-red-900">
+                          Anulado
+                        </span>
+                      )}
                     </p>
                     <p className="text-sm text-slate-500">
                       {formatDate(payment.paymentDate)} · {payment.method}
                       {payment.reference !== null ? ` · ${payment.reference}` : ''}
                     </p>
                   </div>
-                  <p className="text-lg font-semibold text-slate-900">{formatBs(payment.amountBs)}</p>
+                  <div className="flex items-center gap-3">
+                    <p
+                      className={
+                        payment.voided
+                          ? 'text-lg font-semibold text-slate-400 line-through'
+                          : 'text-lg font-semibold text-slate-900'
+                      }
+                    >
+                      {formatBs(payment.amountBs)}
+                    </p>
+                    {isAdmin && !payment.voided && (
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => startEditPayment(payment)}
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionId !== null}
+                          onClick={() => void handleVoidPayment(payment)}
+                          className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 disabled:opacity-50"
+                        >
+                          Anular
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -380,7 +556,7 @@ export default function Payments() {
               <option value="">Elegí un cliente</option>
               {customers.map((customer) => (
                 <option key={customer.id} value={customer.id}>
-                  {customer.name}
+                  {customer.ownerName}
                 </option>
               ))}
             </select>

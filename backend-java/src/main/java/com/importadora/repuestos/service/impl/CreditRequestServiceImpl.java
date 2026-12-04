@@ -150,7 +150,7 @@ public class CreditRequestServiceImpl implements CreditRequestService {
                 request.getApprovalDate(),
                 request.getCreatedAt(),
                 customer == null ? null : customer.getId(),
-                customer == null ? null : customer.getName(),
+                customer == null ? null : customer.getOwnerName(),
                 customer == null ? null : customer.getInformativeCreditLimit(),
                 customer == null ? null : customer.getCurrentBalance(),
                 order);

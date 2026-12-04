@@ -98,7 +98,7 @@ public class OrderSummaryAssembler {
                     : distributorMap.get(order.getDistributorId());
             summaries.add(new OrderSummary(
                     order.getId(),
-                    customer == null ? null : customer.getName(),
+                    customer == null ? null : customer.getOwnerName(),
                     order.getDistributorId(),
                     distributor == null ? null : distributor.getName(),
                     order.getClientUuid() == null ? null : order.getClientUuid().toString(),

@@ -8,7 +8,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
-/** Datos de cliente que necesita el panel: nombre, contacto, limite y saldo informativos. */
+/**
+ * Cliente de la importadora. `owner_name` es el nombre del propietario que usa
+ * el ABM; `current_balance` lo recalcula el servicio de cobros (persistido).
+ */
 @Entity
 @Table(name = "customers")
 public class CustomerEntity {
@@ -17,10 +20,12 @@ public class CustomerEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String name;
+    @Column(name = "owner_name", nullable = false)
+    private String ownerName;
 
     private String phone;
+
+    private String carnet;
 
     @Column(name = "informative_credit_limit", nullable = false)
     private BigDecimal informativeCreditLimit;
@@ -38,16 +43,60 @@ public class CustomerEntity {
     protected CustomerEntity() {
     }
 
+    public static CustomerEntity create(
+            String ownerName,
+            String phone,
+            String carnet,
+            BigDecimal informativeCreditLimit,
+            String pinHash,
+            boolean active) {
+        CustomerEntity customer = new CustomerEntity();
+        customer.ownerName = ownerName;
+        customer.phone = phone;
+        customer.carnet = carnet;
+        customer.informativeCreditLimit = informativeCreditLimit;
+        customer.currentBalance = BigDecimal.ZERO;
+        customer.pinHash = pinHash;
+        customer.active = active;
+        return customer;
+    }
+
+    public void update(
+            String ownerName,
+            String phone,
+            String carnet,
+            BigDecimal informativeCreditLimit,
+            boolean active) {
+        this.ownerName = ownerName;
+        this.phone = phone;
+        this.carnet = carnet;
+        this.informativeCreditLimit = informativeCreditLimit;
+        this.active = active;
+    }
+
+    public void changePinHash(String pinHash) {
+        this.pinHash = pinHash;
+    }
+
+    /** Saldo persistido: el servicio de cobros lo recalcula al crear/editar/anular. */
+    public void recalculateBalance(BigDecimal currentBalance) {
+        this.currentBalance = currentBalance;
+    }
+
     public Long getId() {
         return id;
     }
 
-    public String getName() {
-        return name;
+    public String getOwnerName() {
+        return ownerName;
     }
 
     public String getPhone() {
         return phone;
+    }
+
+    public String getCarnet() {
+        return carnet;
     }
 
     public BigDecimal getInformativeCreditLimit() {

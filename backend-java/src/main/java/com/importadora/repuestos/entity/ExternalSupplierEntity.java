@@ -23,6 +23,23 @@ public class ExternalSupplierEntity {
     @Column(nullable = false)
     private boolean active;
 
+    protected ExternalSupplierEntity() {
+    }
+
+    public static ExternalSupplierEntity create(String name, String country, boolean active) {
+        ExternalSupplierEntity supplier = new ExternalSupplierEntity();
+        supplier.name = name;
+        supplier.country = country;
+        supplier.active = active;
+        return supplier;
+    }
+
+    public void update(String name, String country, boolean active) {
+        this.name = name;
+        this.country = country;
+        this.active = active;
+    }
+
     public Long getId() {
         return id;
     }

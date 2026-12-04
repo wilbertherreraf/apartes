@@ -58,6 +58,142 @@ export interface Page<T> {
   size: number;
 }
 
+// ---------------------------------------------------------------------------
+// ABMs (spec docs/specs/add-abms-and-roles.md). Sincronizacion manual con los
+// DTOs de backend-java: los campos sensibles son opcionales porque el backend
+// los omite del JSON para roles no autorizados.
+// ---------------------------------------------------------------------------
+
+export interface CustomerResponse {
+  id: number;
+  ownerName: string;
+  phone: string | null;
+  carnet: string | null;
+  active: boolean;
+  /** Solo ADMIN y el propio CUSTOMER. */
+  informativeCreditLimit?: number;
+  currentBalance?: number;
+}
+
+export interface CustomerSummary {
+  id: number;
+  ownerName: string;
+  phone: string | null;
+  creditLimitBs: number;
+  currentBalanceBs: number;
+}
+
+export interface CustomerInput {
+  ownerName: string;
+  phone?: string | null;
+  carnet?: string | null;
+  informativeCreditLimit?: number;
+  /** Obligatorio en alta; opcional en edicion. 4-6 digitos. */
+  pin?: string;
+  active?: boolean;
+}
+
+export interface MasterProductResponse {
+  id: number;
+  internalCode: string;
+  description: string;
+  brand: string | null;
+  compatibleVehicle: string | null;
+  referenceOem: string | null;
+  active: boolean;
+}
+
+export interface MasterProductAdminResponse extends MasterProductResponse {
+  /** Precios del import_document PUBLISHED mas reciente; null si no hay. */
+  costOriginalUsd: number | null;
+  tasaCambioUsdBs: number | null;
+  salePriceBs: number | null;
+}
+
+export interface MasterProductInput {
+  internalCode: string;
+  description: string;
+  brand?: string | null;
+  compatibleVehicle?: string | null;
+  referenceOem?: string | null;
+  active?: boolean;
+}
+
+export interface PaymentResponse {
+  id: number;
+  customerId: number;
+  customerName: string | null;
+  orderId: number | null;
+  amountBs: number;
+  method: PaymentMethod;
+  reference: string | null;
+  paymentDate: string;
+  voided: boolean;
+}
+
+export interface PaymentInput {
+  customerId: number;
+  orderId?: number | null;
+  amountBs: number;
+  method: PaymentMethod;
+  reference?: string | null;
+  paymentDate?: string | null;
+}
+
+export interface PaymentUpdateInput {
+  orderId?: number | null;
+  amountBs?: number;
+  method?: PaymentMethod;
+  reference?: string | null;
+  paymentDate?: string | null;
+  voided?: boolean;
+}
+
+export interface UserResponse {
+  id: number;
+  email: string;
+  role: Role;
+  active: boolean;
+  customerId: number | null;
+  distributorId: number | null;
+}
+
+export interface UserInput {
+  email: string;
+  role: Role;
+  active?: boolean;
+  /** Obligatorio en alta; minimo 8 caracteres. */
+  password?: string;
+  customerId?: number | null;
+  distributorId?: number | null;
+}
+
+export interface ExternalSupplierResponse {
+  id: number;
+  name: string;
+  country: string | null;
+  active: boolean;
+}
+
+export interface ExternalSupplierInput {
+  name: string;
+  country?: string | null;
+  active?: boolean;
+}
+
+export interface RegionalDistributorResponse {
+  id: number;
+  name: string;
+  zone: string;
+  active: boolean;
+}
+
+export interface RegionalDistributorInput {
+  name: string;
+  zone: string;
+  active?: boolean;
+}
+
 export interface SessionUser {
   id: number;
   email: string;
