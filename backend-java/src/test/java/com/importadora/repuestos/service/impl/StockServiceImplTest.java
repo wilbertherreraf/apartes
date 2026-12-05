@@ -9,6 +9,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.importadora.repuestos.dto.StockAdjustmentRequest;
@@ -18,6 +19,7 @@ import com.importadora.repuestos.entity.MasterProductEntity;
 import com.importadora.repuestos.entity.RegionalDistributorEntity;
 import com.importadora.repuestos.entity.StockEntity;
 import com.importadora.repuestos.entity.UserEntity;
+import com.importadora.repuestos.exception.BadRequestException;
 import com.importadora.repuestos.exception.BusinessRuleException;
 import com.importadora.repuestos.repository.InventoryMovementRepository;
 import com.importadora.repuestos.repository.MasterProductRepository;
@@ -145,6 +147,71 @@ class StockServiceImplTest {
                 new StockAdjustmentRequest(1L, "MAIN_STORE", null, 0, null, null)))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("delta");
+    }
+
+    @Test
+    void missingProductIdThrows422() {
+        assertThatThrownBy(() -> service.adjust(
+                new StockAdjustmentRequest(null, "MAIN_STORE", null, 5, null, null)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("productId");
+
+        verifyNoInteractions(stock);
+    }
+
+    @Test
+    void missingQuantityDeltaThrows422() {
+        assertThatThrownBy(() -> service.adjust(
+                new StockAdjustmentRequest(1L, "MAIN_STORE", null, null, null, null)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("quantityDelta");
+
+        verifyNoInteractions(stock);
+    }
+
+    @Test
+    void negativeMinQuantityThrows422() {
+        assertThatThrownBy(() -> service.adjust(
+                new StockAdjustmentRequest(1L, "MAIN_STORE", null, 5, -1, null)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("minQuantity");
+
+        verifyNoInteractions(stock);
+    }
+
+    @Test
+    void invalidLocationTypeThrows400() {
+        assertThatThrownBy(() -> service.adjust(
+                new StockAdjustmentRequest(1L, "BODEGA", null, 5, null, null)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("locationType");
+
+        verifyNoInteractions(stock);
+    }
+
+    /**
+     * Regresion de R12: tras el UPDATE atomico se lee la cantidad real y la
+     * entidad precargada no se guarda (eso perderia incrementos concurrentes).
+     */
+    @Test
+    void adjustReturnsPostUpdateQuantityWithoutSavingTheEntity() {
+        StockEntity row = mock(StockEntity.class);
+        when(row.getId()).thenReturn(42L);
+        when(row.getQuantity()).thenReturn(10);
+        when(row.getLocationType()).thenReturn("MAIN_STORE");
+        when(row.getProductId()).thenReturn(1L);
+        when(stock.findRow(1L, "MAIN_STORE", null)).thenReturn(Optional.of(row));
+        when(stock.addQuantity(eq(42L), eq(5), any())).thenReturn(1);
+        when(stock.updateMinQuantity(eq(42L), eq(3), any())).thenReturn(1);
+        when(stock.findQuantityById(42L)).thenReturn(Optional.of(15));
+        when(reservations.sumActiveByProduct(eq(1L), any())).thenReturn(0);
+
+        StockSummary summary = service.adjust(
+                new StockAdjustmentRequest(1L, "MAIN_STORE", null, 5, 3, null));
+
+        assertThat(summary.quantity()).isEqualTo(15);
+        assertThat(summary.minQuantity()).isEqualTo(3);
+        verify(stock, never()).save(any(StockEntity.class));
     }
 
     @Test

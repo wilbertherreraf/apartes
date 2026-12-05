@@ -47,6 +47,24 @@ public interface StockRepository extends JpaRepository<StockEntity, Long> {
             @Param("now") Instant now);
 
     /**
+     * Umbral de bajo stock sin tocar `quantity`: la cantidad solo se escribe con
+     * `addQuantity`, para no pisar incrementos concurrentes.
+     */
+    @Modifying
+    @Query("""
+            update StockEntity s set s.minQuantity = :minQuantity, s.updatedAt = :now
+            where s.id = :id
+            """)
+    int updateMinQuantity(
+            @Param("id") Long id,
+            @Param("minQuantity") int minQuantity,
+            @Param("now") Instant now);
+
+    /** Lectura escalar del valor real post-UPDATE (evita el contexto de persistencia). */
+    @Query("select s.quantity from StockEntity s where s.id = :id")
+    Optional<Integer> findQuantityById(@Param("id") Long id);
+
+    /**
      * Listado del panel: `q` y `lowStock` se resuelven en SQL. Una reserva
      * PENDING solo cuenta como activa mientras no expire; las demas solo si
      * estan CONFIRMED. `minQuantity = 0` significa "sin alerta".

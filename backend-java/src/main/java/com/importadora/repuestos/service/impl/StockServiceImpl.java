@@ -193,12 +193,12 @@ public class StockServiceImpl implements StockService {
                 throw new BusinessRuleException("Stock insuficiente");
             }
             if (requestedMin != null) {
-                // `addQuantity` es un UPDATE masivo fuera del contexto de persistencia:
-                // sincronizar la entidad gestionada antes de guardar el umbral.
-                row.addQuantity(delta);
-                row.setMinQuantity(minQuantity);
-                row = stock.save(row);
+                // `minQuantity` se escribe con un UPDATE propio: `quantity` solo la
+                // mueve `addQuantity`. Nunca tocar `row` para no pisar incrementos
+                // concurrentes ni provocar un flush con cantidad vieja.
+                stock.updateMinQuantity(row.getId(), minQuantity, now);
             }
+            quantity = stock.findQuantityById(row.getId()).orElse(quantity);
         }
 
         String note = StringUtils.hasText(request.note()) ? request.note().trim() : null;

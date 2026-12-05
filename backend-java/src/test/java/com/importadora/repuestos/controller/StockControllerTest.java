@@ -70,7 +70,7 @@ class StockControllerTest {
     }
 
     @Test
-    void invalidLocationTypeReturns400() throws Exception {
+    void badRequestFromServiceMapsTo400() throws Exception {
         when(stockService.adjust(any()))
                 .thenThrow(new BadRequestException("locationType invalido"));
 
