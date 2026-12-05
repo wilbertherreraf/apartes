@@ -5,6 +5,7 @@ import AppShell from './components/AppShell';
 import { canOpen } from './lib/modules';
 import { currentRole } from './lib/session';
 import CreditRequests from './views/CreditRequests';
+import CustomerDetail from './views/CustomerDetail';
 import Customers from './views/Customers';
 import Dashboard from './views/Dashboard';
 import ImportNew from './views/ImportNew';
@@ -75,6 +76,14 @@ export default function App() {
           element={
             <RequireRole>
               <Customers />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="customers/:id"
+          element={
+            <RequireRole>
+              <CustomerDetail />
             </RequireRole>
           }
         />

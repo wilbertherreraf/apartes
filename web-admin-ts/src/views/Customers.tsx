@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { CustomerInput, CustomerResponse } from '@importadora/shared-types';
 import {
   createCustomer,
@@ -14,6 +15,7 @@ const inputClass =
 
 interface FormState {
   ownerName: string;
+  zone: string;
   phone: string;
   carnet: string;
   informativeCreditLimit: string;
@@ -23,6 +25,7 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   ownerName: '',
+  zone: '',
   phone: '',
   carnet: '',
   informativeCreditLimit: '',
@@ -33,6 +36,7 @@ const EMPTY_FORM: FormState = {
 function payloadOf(form: FormState): CustomerInput {
   return {
     ownerName: form.ownerName.trim(),
+    zone: form.zone.trim() === '' ? null : form.zone.trim(),
     phone: form.phone.trim() === '' ? null : form.phone.trim(),
     carnet: form.carnet.trim() === '' ? null : form.carnet.trim(),
     informativeCreditLimit:
@@ -107,6 +111,7 @@ export default function Customers() {
     setEditingId(customer.id);
     setForm({
       ownerName: customer.ownerName,
+      zone: customer.zone ?? '',
       phone: customer.phone ?? '',
       carnet: customer.carnet ?? '',
       informativeCreditLimit:
@@ -223,6 +228,15 @@ export default function Customers() {
                 required
                 minLength={2}
                 maxLength={100}
+                className={inputClass}
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-800">
+              Zona (opcional)
+              <input
+                value={form.zone}
+                onChange={(event) => setForm({ ...form, zone: event.target.value })}
+                placeholder="Cochabamba"
                 className={inputClass}
               />
             </label>
@@ -351,13 +365,21 @@ export default function Customers() {
                 </td>
                 {isAdmin && (
                   <td className="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => startEdit(customer)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
-                    >
-                      Editar
-                    </button>
+                    <div className="flex justify-end gap-1">
+                      <Link
+                        to={`/customers/${customer.id}`}
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                      >
+                        Ver ficha
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => startEdit(customer)}
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                      >
+                        Editar
+                      </button>
+                    </div>
                   </td>
                 )}
               </tr>

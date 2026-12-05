@@ -4,9 +4,27 @@ import type {
   CustomerSummary,
   Page,
 } from '@importadora/shared-types';
+import type { OrderSummary } from './orders';
+import type { PaymentSummary } from './payments';
+import type { SampleSummary } from './samples';
 import { apiFetch } from './client';
 
 export type { CustomerInput, CustomerResponse, CustomerSummary };
+
+/** Espejo de `CustomerSummaryDetail` (ficha 360, solo ADMIN). */
+export interface CustomerSummaryDetail {
+  customer: CustomerResponse;
+  balanceBs: number;
+  creditLimitBs: number;
+  creditUsagePct: number | null;
+  lastPaymentAt: string | null;
+  daysSinceLastPayment: number | null;
+  lastOrderAt: string | null;
+  orders: OrderSummary[];
+  payments: PaymentSummary[];
+  samples: SampleSummary[];
+  openSamples: number;
+}
 
 /** Selector del panel (ADMIN): solo activos, sin datos sensibles. */
 export function searchCustomers(
@@ -42,6 +60,11 @@ export function listCustomers(
 
 export function getCustomer(id: number): Promise<CustomerResponse> {
   return apiFetch<CustomerResponse>(`/api/admin/customers/${id}`);
+}
+
+/** Ficha 360 con saldos y últimos movimientos (solo ADMIN). */
+export function getCustomerSummary(id: number): Promise<CustomerSummaryDetail> {
+  return apiFetch<CustomerSummaryDetail>(`/api/admin/customers/${id}/summary`);
 }
 
 export function createCustomer(input: CustomerInput): Promise<CustomerResponse> {

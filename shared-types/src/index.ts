@@ -86,6 +86,7 @@ export interface CustomerSummary {
 
 export interface CustomerInput {
   ownerName: string;
+  zone?: string | null;
   phone?: string | null;
   carnet?: string | null;
   informativeCreditLimit?: number;
