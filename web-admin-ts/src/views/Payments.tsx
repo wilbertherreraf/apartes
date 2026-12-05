@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { PaymentMethod, SampleStatus } from '@importadora/shared-types';
+import { PAYMENT_METHODS, type PaymentMethod } from '@importadora/shared-types';
 import { searchCustomers, type CustomerSummary } from '../api/customers';
 import { messageOf } from '../api/errors';
 import { createPayment, listAdminPayments, listPayments, updatePayment, voidPayment, type PaymentSummary } from '../api/payments';
@@ -11,30 +11,17 @@ import {
   sellSample,
   type SampleSummary,
 } from '../api/samples';
-import { formatBs } from '../lib/money';
+import ConfirmDialog from '../components/ConfirmDialog';
+import {
+  formatDateTime,
+  formatMoney,
+  paymentMethodLabel,
+  sampleStatusLabel,
+} from '../lib/format';
 import { currentRole } from '../lib/session';
-
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'CASH', label: 'Efectivo' },
-  { value: 'QR', label: 'QR' },
-  { value: 'TRANSFER', label: 'Transferencia' },
-];
-
-const SAMPLE_LABELS: Record<SampleStatus, string> = {
-  CONSIGNMENT: 'En consignación',
-  SOLD: 'Vendida',
-  RETURNED: 'Devuelta',
-};
 
 const inputClass =
   'mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-base outline-none focus:border-slate-700';
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('es-BO', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
 
 function numberOrNull(raw: string): number | null {
   const normalized = raw.replace(',', '.').trim();
@@ -62,6 +49,7 @@ export default function Payments() {
   const [savingPayment, setSavingPayment] = useState(false);
   const [showVoided, setShowVoided] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentSummary | null>(null);
+  const [voidTarget, setVoidTarget] = useState<PaymentSummary | null>(null);
   const [editAmount, setEditAmount] = useState('');
   const [editMethod, setEditMethod] = useState<PaymentMethod>('CASH');
   const [editReference, setEditReference] = useState('');
@@ -266,14 +254,16 @@ export default function Payments() {
     }
   }
 
-  async function handleVoidPayment(payment: PaymentSummary): Promise<void> {
-    if (!window.confirm(`¿Anular el cobro #${payment.id}? No se puede revertir.`)) {
+  async function handleVoidPayment(): Promise<void> {
+    const payment = voidTarget;
+    if (payment === null) {
       return;
     }
     setActionId(payment.id);
     setError(null);
     try {
       await voidPayment(payment.id);
+      setVoidTarget(null);
       refresh('Cobro anulado. Se recalculó el saldo del cliente.');
     } catch (err: unknown) {
       setError(messageOf(err));
@@ -372,9 +362,9 @@ export default function Payments() {
               onChange={(event) => setMethod(event.target.value as PaymentMethod)}
               className={inputClass}
             >
-              {METHODS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
+              {PAYMENT_METHODS.map((item) => (
+                <option key={item} value={item}>
+                  {paymentMethodLabel(item)}
                 </option>
               ))}
             </select>
@@ -448,9 +438,9 @@ export default function Payments() {
                       }
                       className={inputClass}
                     >
-                      {METHODS.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
+                      {PAYMENT_METHODS.map((item) => (
+                        <option key={item} value={item}>
+                          {paymentMethodLabel(item)}
                         </option>
                       ))}
                     </select>
@@ -501,7 +491,7 @@ export default function Payments() {
                       )}
                     </p>
                     <p className="text-sm text-slate-500">
-                      {formatDate(payment.paymentDate)} · {payment.method}
+                      {formatDateTime(payment.paymentDate)} · {paymentMethodLabel(payment.method)}
                       {payment.reference !== null ? ` · ${payment.reference}` : ''}
                     </p>
                   </div>
@@ -513,7 +503,7 @@ export default function Payments() {
                           : 'text-lg font-semibold text-slate-900'
                       }
                     >
-                      {formatBs(payment.amountBs)}
+                      {formatMoney(payment.amountBs)}
                     </p>
                     {isAdmin && !payment.voided && (
                       <div className="flex gap-1">
@@ -527,7 +517,7 @@ export default function Payments() {
                         <button
                           type="button"
                           disabled={actionId !== null}
-                          onClick={() => void handleVoidPayment(payment)}
+                          onClick={() => setVoidTarget(payment)}
                           className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 disabled:opacity-50"
                         >
                           Anular
@@ -654,11 +644,11 @@ export default function Payments() {
                       </p>
                       <p className="text-sm text-slate-500">
                         {sample.customerName ?? `Cliente #${sample.customerId}`} · entregada{' '}
-                        {sample.deliveredAt !== null ? formatDate(sample.deliveredAt) : '—'}
+                        {sample.deliveredAt !== null ? formatDateTime(sample.deliveredAt) : '—'}
                       </p>
                     </div>
                     <span className="rounded-lg bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
-                      {SAMPLE_LABELS[sample.status]}
+                      {sampleStatusLabel(sample.status)}
                     </span>
                   </div>
                   {sample.status === 'CONSIGNMENT' && isAdmin && (
@@ -686,6 +676,17 @@ export default function Payments() {
             </ul>
           </div>
         </section>
+      )}
+
+      {voidTarget !== null && (
+        <ConfirmDialog
+          title="Anular cobro"
+          message={`¿Anular el cobro #${voidTarget.id} de ${formatMoney(voidTarget.amountBs)}? No se puede revertir.`}
+          confirmLabel="Anular cobro"
+          busy={actionId !== null}
+          onConfirm={() => void handleVoidPayment()}
+          onCancel={() => setVoidTarget(null)}
+        />
       )}
     </main>
   );

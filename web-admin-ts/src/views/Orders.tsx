@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { OrderStatus, OrderType } from '@importadora/shared-types';
+import type { OrderStatus } from '@importadora/shared-types';
 import { listDistributors, type DistributorSummary } from '../api/distributors';
 import { messageOf } from '../api/errors';
 import {
@@ -10,21 +10,8 @@ import {
   returnOrder,
   type OrderSummary,
 } from '../api/orders';
-import { formatBs } from '../lib/money';
+import { formatDateTime, formatMoney, orderStatusLabel, orderTypeLabel } from '../lib/format';
 import { currentRole } from '../lib/session';
-
-const TYPE_LABELS: Record<OrderType, string> = {
-  SALE: 'Venta',
-  CREDIT: 'Crédito',
-  SAMPLE: 'Muestra',
-};
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  PENDING: 'Pendiente',
-  CONFIRMED: 'Confirmado',
-  DELIVERED: 'Entregado',
-  CANCELLED: 'Cancelado',
-};
 
 function statusClass(status: OrderStatus): string {
   switch (status) {
@@ -36,13 +23,6 @@ function statusClass(status: OrderStatus): string {
     default:
       return 'bg-amber-100 text-amber-900';
   }
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('es-BO', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(value));
 }
 
 const selectClass =
@@ -219,13 +199,13 @@ export default function Orders() {
                   {order.customerName ?? `Cliente #${order.id}`}
                 </p>
                 <p className="text-sm text-slate-500">
-                  Pedido #{order.id} · {TYPE_LABELS[order.type]} · {formatDate(order.createdAt)}
+                  Pedido #{order.id} · {orderTypeLabel(order.type)} · {formatDateTime(order.createdAt)}
                 </p>
               </div>
               <span
                 className={`rounded-lg px-3 py-1 text-sm font-medium ${statusClass(order.status)}`}
               >
-                {STATUS_LABELS[order.status]}
+                {orderStatusLabel(order.status)}
               </span>
             </div>
 
@@ -239,13 +219,13 @@ export default function Orders() {
                     {line.quantity} × {line.internalCode ?? line.productId}
                     {line.description !== null ? ` — ${line.description}` : ''}
                   </span>
-                  <span className="font-medium text-slate-900">{formatBs(line.lineTotalBs)}</span>
+                  <span className="font-medium text-slate-900">{formatMoney(line.lineTotalBs)}</span>
                 </li>
               ))}
             </ul>
 
             <p className="mt-2 text-right text-lg font-semibold text-slate-900">
-              Total: {formatBs(order.totalBs)}
+              Total: {formatMoney(order.totalBs)}
             </p>
 
             {order.distributorName !== null && (
