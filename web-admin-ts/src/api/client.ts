@@ -66,3 +66,52 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   return (await response.json()) as T;
 }
+
+/**
+ * Descarga binaria autenticada (CSV de reportes). Misma sesion y mismo manejo
+ * de error que `apiFetch`, pero devuelve el cuerpo como blob.
+ */
+export async function apiDownload(
+  path: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers = new Headers();
+  if (token !== null) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${BASE_URL}${path}`, { headers });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      setToken(null);
+    }
+    const problem = await response
+      .json()
+      .then((body: ApiProblem) => body)
+      .catch(() => undefined);
+    throw new ApiError(response.status, problem);
+  }
+
+  return {
+    blob: await response.blob(),
+    filename: filenameOf(response.headers.get('Content-Disposition')),
+  };
+}
+
+/** Prefiere `filename*=UTF-8''…`, luego `filename="…"` y por ultimo sin comillas. */
+function filenameOf(disposition: string | null): string | null {
+  if (disposition === null) {
+    return null;
+  }
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (encoded?.[1] !== undefined) {
+    return decodeURIComponent(encoded[1]);
+  }
+  const quoted = /filename="([^"]+)"/i.exec(disposition);
+  if (quoted?.[1] !== undefined) {
+    return quoted[1];
+  }
+  const bare = /filename=([^;]+)/i.exec(disposition);
+  return bare?.[1] === undefined ? null : bare[1].trim();
+}

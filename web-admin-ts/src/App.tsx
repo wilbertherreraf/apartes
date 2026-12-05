@@ -14,6 +14,7 @@ import Orders from './views/Orders';
 import Payments from './views/Payments';
 import Products from './views/Products';
 import RegionalDistributors from './views/RegionalDistributors';
+import Reports from './views/Reports';
 import Stock from './views/Stock';
 import Suppliers from './views/Suppliers';
 import Users from './views/Users';
@@ -114,6 +115,14 @@ export default function App() {
           element={
             <RequireRole>
               <Stock />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="reports"
+          element={
+            <RequireRole>
+              <Reports />
             </RequireRole>
           }
         />
