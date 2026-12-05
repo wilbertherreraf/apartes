@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.importadora.repuestos.config.CurrentUser;
 import com.importadora.repuestos.config.SecurityConfig;
 import com.importadora.repuestos.dto.CustomerResponse;
+import com.importadora.repuestos.dto.CustomerSummaryDetail;
 import com.importadora.repuestos.exception.ConflictException;
 import com.importadora.repuestos.exception.NotFoundException;
 import com.importadora.repuestos.service.CustomerService;
@@ -133,6 +134,36 @@ class AdminCustomerControllerTest {
 
         mockMvc.perform(get("/api/admin/customers/99").with(admin()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void approverCannotSeeCustomerSummary() throws Exception {
+        mockMvc.perform(get("/api/admin/customers/1/summary").with(approver()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminGetsCustomerSummary() throws Exception {
+        when(customerService.summary(1L)).thenReturn(new CustomerSummaryDetail(
+                new CustomerResponse(
+                        1L, "Tienda Demo", null, null, "1234567",
+                        new BigDecimal("500.00"), new BigDecimal("150.00"), true),
+                new BigDecimal("150.00"),
+                new BigDecimal("500.00"),
+                new BigDecimal("30.00"),
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                List.of(),
+                0));
+
+        mockMvc.perform(get("/api/admin/customers/1/summary").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balanceBs").value(150.00))
+                .andExpect(jsonPath("$.creditUsagePct").value(30.00))
+                .andExpect(jsonPath("$.customer.ownerName").value("Tienda Demo"));
     }
 
     @Test

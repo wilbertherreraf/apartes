@@ -6,7 +6,7 @@ import org.springframework.data.domain.Page;
 
 public interface SampleService {
 
-    Page<SampleSummary> list(int page, int size);
+    Page<SampleSummary> list(Long customerId, int page, int size);
 
     SampleSummary create(SampleCreateRequest request);
 

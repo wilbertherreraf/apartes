@@ -159,7 +159,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<OrderSummary> list(Long userId, int page, int size) {
+    public Page<OrderSummary> list(Long userId, Long customerId, int page, int size) {
         UserEntity user = users.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
         PageRequest pageable = PageRequest.of(
@@ -167,7 +167,9 @@ public class OrderServiceImpl implements OrderService {
 
         Page<OrderEntity> found;
         if ("ADMIN".equals(user.getRole())) {
-            found = orders.findAllByOrderByCreatedAtDesc(pageable);
+            found = customerId == null
+                    ? orders.findAllByOrderByCreatedAtDesc(pageable)
+                    : orders.findByCustomerIdOrderByCreatedAtDesc(customerId, pageable);
         } else if ("DISTRIBUTOR".equals(user.getRole())) {
             if (user.getDistributorId() == null) {
                 throw new BusinessRuleException("El usuario no tiene distribuidor asociado");

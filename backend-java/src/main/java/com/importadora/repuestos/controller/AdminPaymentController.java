@@ -40,9 +40,10 @@ public class AdminPaymentController {
     public Page<PaymentSummary> list(
             @RequestParam(defaultValue = "false") boolean voided,
             @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) Long customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return paymentService.listAdmin(q, voided, page, size);
+        return paymentService.listAdmin(q, voided, customerId, page, size);
     }
 
     @PostMapping

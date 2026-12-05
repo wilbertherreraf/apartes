@@ -3,15 +3,31 @@ package com.importadora.repuestos.service.impl;
 import com.importadora.repuestos.dto.CustomerRequest;
 import com.importadora.repuestos.dto.CustomerResponse;
 import com.importadora.repuestos.dto.CustomerSummary;
+import com.importadora.repuestos.dto.CustomerSummaryDetail;
+import com.importadora.repuestos.dto.OrderSummary;
+import com.importadora.repuestos.dto.PaymentSummary;
+import com.importadora.repuestos.dto.SampleSummary;
 import com.importadora.repuestos.entity.CustomerEntity;
+import com.importadora.repuestos.entity.OrderEntity;
+import com.importadora.repuestos.entity.PaymentEntity;
 import com.importadora.repuestos.entity.UserEntity;
 import com.importadora.repuestos.exception.BadRequestException;
 import com.importadora.repuestos.exception.ConflictException;
 import com.importadora.repuestos.exception.NotFoundException;
 import com.importadora.repuestos.repository.CustomerRepository;
+import com.importadora.repuestos.repository.OrderRepository;
+import com.importadora.repuestos.repository.PaymentRepository;
+import com.importadora.repuestos.repository.SampleRepository;
 import com.importadora.repuestos.repository.UserRepository;
 import com.importadora.repuestos.service.CustomerService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,17 +41,36 @@ public class CustomerServiceImpl implements CustomerService {
 
     private static final String ADMIN = "ADMIN";
     private static final String APPROVER = "APPROVER";
+    private static final String CONSIGNMENT = "CONSIGNMENT";
 
     private final CustomerRepository customers;
     private final UserRepository users;
+    private final OrderRepository orders;
+    private final PaymentRepository payments;
+    private final SampleRepository samples;
+    private final OrderSummaryAssembler orderSummaries;
+    private final PaymentSummaryAssembler paymentSummaries;
+    private final SampleSummaryAssembler sampleSummaries;
     private final PasswordEncoder passwordEncoder;
 
     public CustomerServiceImpl(
             CustomerRepository customers,
             UserRepository users,
+            OrderRepository orders,
+            PaymentRepository payments,
+            SampleRepository samples,
+            OrderSummaryAssembler orderSummaries,
+            PaymentSummaryAssembler paymentSummaries,
+            SampleSummaryAssembler sampleSummaries,
             PasswordEncoder passwordEncoder) {
         this.customers = customers;
         this.users = users;
+        this.orders = orders;
+        this.payments = payments;
+        this.samples = samples;
+        this.orderSummaries = orderSummaries;
+        this.paymentSummaries = paymentSummaries;
+        this.sampleSummaries = sampleSummaries;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -90,6 +125,54 @@ public class CustomerServiceImpl implements CustomerService {
         CustomerEntity customer = customers.findById(user.getCustomerId())
                 .orElseThrow(() -> new NotFoundException("Cliente no encontrado"));
         return toResponse(customer, true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CustomerSummaryDetail summary(Long id) {
+        CustomerEntity customer = customers.findById(id)
+                .orElseThrow(() -> new NotFoundException("Cliente no encontrado"));
+
+        BigDecimal balance = zeroIfNull(customer.getCurrentBalance());
+        BigDecimal limit = zeroIfNull(customer.getInformativeCreditLimit());
+        BigDecimal usage = limit.signum() == 0
+                ? null
+                : balance.multiply(BigDecimal.valueOf(100))
+                        .divide(limit, 2, RoundingMode.HALF_UP);
+
+        Optional<PaymentEntity> lastPayment =
+                payments.findTop1ByCustomerIdAndVoidedFalseOrderByPaymentDateDesc(id);
+        Instant lastPaymentAt = lastPayment.map(PaymentEntity::getPaymentDate).orElse(null);
+        Integer daysSinceLastPayment = lastPaymentAt == null
+                ? null
+                : (int) ChronoUnit.DAYS.between(
+                        lastPaymentAt.atZone(ZoneOffset.UTC).toLocalDate(),
+                        LocalDate.now(ZoneOffset.UTC));
+
+        Instant lastOrderAt = orders.findTop1ByCustomerIdOrderByCreatedAtDesc(id)
+                .map(OrderEntity::getCreatedAt)
+                .orElse(null);
+
+        List<OrderSummary> orderList = orderSummaries.toSummaries(
+                orders.findTop20ByCustomerIdOrderByCreatedAtDesc(id));
+        List<PaymentSummary> paymentList = paymentSummaries.toSummaries(
+                payments.findTop20ByCustomerIdAndVoidedFalseOrderByPaymentDateDesc(id));
+        List<SampleSummary> sampleList = sampleSummaries.toSummaries(
+                samples.findTop20ByCustomerIdOrderByCreatedAtDesc(id));
+        long openSamples = samples.countByCustomerIdAndStatus(id, CONSIGNMENT);
+
+        return new CustomerSummaryDetail(
+                toResponse(customer, true),
+                balance,
+                limit,
+                usage,
+                lastPaymentAt,
+                daysSinceLastPayment,
+                lastOrderAt,
+                orderList,
+                paymentList,
+                sampleList,
+                openSamples);
     }
 
     @Override
@@ -173,5 +256,9 @@ public class CustomerServiceImpl implements CustomerService {
 
     private static String normalizeOptional(String value) {
         return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    private static BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

@@ -40,9 +40,10 @@ public class OrderController {
 
     @GetMapping
     public Page<OrderSummary> list(
+            @RequestParam(required = false) Long customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orderService.list(currentUser.id(), page, size);
+        return orderService.list(currentUser.id(), customerId, page, size);
     }
 
     /**

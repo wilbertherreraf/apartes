@@ -29,9 +29,10 @@ public class SampleController {
 
     @GetMapping
     public Page<SampleSummary> list(
+            @RequestParam(required = false) Long customerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return sampleService.list(page, size);
+        return sampleService.list(customerId, page, size);
     }
 
     @PostMapping

@@ -3,6 +3,7 @@ package com.importadora.repuestos.controller;
 import com.importadora.repuestos.config.CurrentUser;
 import com.importadora.repuestos.dto.CustomerRequest;
 import com.importadora.repuestos.dto.CustomerResponse;
+import com.importadora.repuestos.dto.CustomerSummaryDetail;
 import com.importadora.repuestos.service.CustomerService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -52,6 +53,12 @@ public class AdminCustomerController {
     @PreAuthorize("hasRole('ADMIN')")
     public CustomerResponse create(@Valid @RequestBody CustomerRequest request) {
         return customerService.create(request);
+    }
+
+    @GetMapping("/{id}/summary")
+    @PreAuthorize("hasRole('ADMIN')")
+    public CustomerSummaryDetail summary(@PathVariable Long id) {
+        return customerService.summary(id);
     }
 
     @PutMapping("/{id}")

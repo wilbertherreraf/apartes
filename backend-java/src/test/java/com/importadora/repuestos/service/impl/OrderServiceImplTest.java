@@ -219,7 +219,7 @@ class OrderServiceImplTest {
                 order.getType(), order.getStatus(), BigDecimal.ZERO,
                 order.getCreatedAt(), List.of())));
 
-        Page<OrderSummary> result = service.list(5L, 0, 20);
+        Page<OrderSummary> result = service.list(5L, null, 0, 20);
 
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().getFirst().distributorName()).isEqualTo("Distribuidora Demo");

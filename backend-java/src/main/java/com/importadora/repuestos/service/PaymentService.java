@@ -13,8 +13,9 @@ public interface PaymentService {
      */
     Page<PaymentSummary> list(Long userId, Boolean voided, int page, int size);
 
-    /** Listado del ABM (solo ADMIN): filtra por `voided` y `reference`. */
-    Page<PaymentSummary> listAdmin(String query, boolean voided, int page, int size);
+    /** Listado del ABM (solo ADMIN): filtra por `voided`, `reference` y cliente. */
+    Page<PaymentSummary> listAdmin(
+            String query, boolean voided, Long customerId, int page, int size);
 
     PaymentSummary create(PaymentCreateRequest request);
 

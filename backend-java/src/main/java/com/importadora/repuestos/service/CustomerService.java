@@ -3,6 +3,7 @@ package com.importadora.repuestos.service;
 import com.importadora.repuestos.dto.CustomerRequest;
 import com.importadora.repuestos.dto.CustomerResponse;
 import com.importadora.repuestos.dto.CustomerSummary;
+import com.importadora.repuestos.dto.CustomerSummaryDetail;
 import org.springframework.data.domain.Page;
 
 public interface CustomerService {
@@ -21,6 +22,9 @@ public interface CustomerService {
 
     /** Registro propio del CUSTOMER (incluye saldo y limite, sin PIN). */
     CustomerResponse getSelf(Long userId);
+
+    /** Ficha 360 (solo ADMIN): datos, saldos y ultimos movimientos. */
+    CustomerSummaryDetail summary(Long id);
 
     CustomerResponse create(CustomerRequest request);
 

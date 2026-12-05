@@ -39,7 +39,9 @@ class SampleServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new SampleServiceImpl(samples, customers, products);
+        service = new SampleServiceImpl(
+                samples, customers, products,
+                new SampleSummaryAssembler(customers, products));
     }
 
     @Test

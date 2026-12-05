@@ -59,7 +59,9 @@ class PaymentServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new PaymentServiceImpl(payments, customers, orders, users, orderLines);
+        service = new PaymentServiceImpl(
+                payments, customers, orders, users, orderLines,
+                new PaymentSummaryAssembler(customers));
     }
 
     @Test

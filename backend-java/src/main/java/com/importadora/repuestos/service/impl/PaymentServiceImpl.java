@@ -18,12 +18,8 @@ import com.importadora.repuestos.repository.UserRepository;
 import com.importadora.repuestos.service.PaymentService;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -48,18 +44,21 @@ public class PaymentServiceImpl implements PaymentService {
     private final OrderRepository orders;
     private final UserRepository users;
     private final OrderLineRepository orderLines;
+    private final PaymentSummaryAssembler summaries;
 
     public PaymentServiceImpl(
             PaymentRepository payments,
             CustomerRepository customers,
             OrderRepository orders,
             UserRepository users,
-            OrderLineRepository orderLines) {
+            OrderLineRepository orderLines,
+            PaymentSummaryAssembler summaries) {
         this.payments = payments;
         this.customers = customers;
         this.orders = orders;
         this.users = users;
         this.orderLines = orderLines;
+        this.summaries = summaries;
     }
 
     @Override
@@ -76,7 +75,7 @@ public class PaymentServiceImpl implements PaymentService {
         PageRequest pageable = PageSupport.pageable(page, size);
 
         Page<PaymentEntity> found = switch (user.getRole()) {
-            case ADMIN -> payments.searchAdmin("", filterVoided, pageable);
+            case ADMIN -> payments.searchAdmin("", filterVoided, null, pageable);
             case DISTRIBUTOR -> {
                 if (user.getDistributorId() == null) {
                     throw new BusinessRuleException("El usuario no tiene distribuidor asociado");
@@ -94,15 +93,17 @@ public class PaymentServiceImpl implements PaymentService {
             default -> throw new AccessDeniedException("Rol sin acceso a cobros");
         };
 
-        return withCustomerNames(found);
+        return summaries.toSummaries(found);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PaymentSummary> listAdmin(String query, boolean voided, int page, int size) {
+    public Page<PaymentSummary> listAdmin(
+            String query, boolean voided, Long customerId, int page, int size) {
         PageRequest pageable = PageSupport.pageable(page, size);
         String term = StringUtils.hasText(query) ? query.trim() : "";
-        return withCustomerNames(payments.searchAdmin(term, voided, pageable));
+        return summaries.toSummaries(
+                payments.searchAdmin(term, voided, customerId, pageable));
     }
 
     @Override
@@ -127,7 +128,7 @@ public class PaymentServiceImpl implements PaymentService {
                 request.paymentDate() == null ? Instant.now() : request.paymentDate()));
 
         recalculateBalance(customer);
-        return toSummary(payment, customer);
+        return summaries.toSummary(payment, customer);
     }
 
     @Override
@@ -144,7 +145,7 @@ public class PaymentServiceImpl implements PaymentService {
             payments.save(payment);
             CustomerEntity customer = requireCustomer(payment.getCustomerId());
             recalculateBalance(customer);
-            return toSummary(payment, customer);
+            return summaries.toSummary(payment, customer);
         }
 
         BigDecimal amount = requirePositiveAmount(request.amountBs());
@@ -161,7 +162,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         CustomerEntity customer = requireCustomer(payment.getCustomerId());
         recalculateBalance(customer);
-        return toSummary(payment, customer);
+        return summaries.toSummary(payment, customer);
     }
 
     /** saldo = deuda confirmada (SALE/CREDIT) - pagos vigentes. Persistido. */
@@ -170,18 +171,6 @@ public class PaymentServiceImpl implements PaymentService {
         BigDecimal paid = payments.sumActiveByCustomer(customer.getId());
         customer.recalculateBalance(zeroIfNull(debt).subtract(zeroIfNull(paid)));
         customers.save(customer);
-    }
-
-    private Page<PaymentSummary> withCustomerNames(Page<PaymentEntity> found) {
-        List<Long> customerIds = found.getContent().stream()
-                .map(PaymentEntity::getCustomerId)
-                .distinct()
-                .toList();
-        Map<Long, CustomerEntity> byId = customerIds.isEmpty()
-                ? Map.of()
-                : customers.findAllById(customerIds).stream()
-                        .collect(Collectors.toMap(CustomerEntity::getId, Function.identity()));
-        return found.map(payment -> toSummary(payment, byId.get(payment.getCustomerId())));
     }
 
     private void validateOrder(Long orderId, Long customerId) {
@@ -198,19 +187,6 @@ public class PaymentServiceImpl implements PaymentService {
     private CustomerEntity requireCustomer(Long customerId) {
         return customers.findById(customerId)
                 .orElseThrow(() -> new NotFoundException("Cliente no encontrado"));
-    }
-
-    private static PaymentSummary toSummary(PaymentEntity payment, CustomerEntity customer) {
-        return new PaymentSummary(
-                payment.getId(),
-                payment.getCustomerId(),
-                customer == null ? null : customer.getOwnerName(),
-                payment.getOrderId(),
-                payment.getAmountBs(),
-                payment.getMethod(),
-                payment.getReference(),
-                payment.getPaymentDate(),
-                payment.isVoided());
     }
 
     private static BigDecimal requirePositiveAmount(BigDecimal amount) {

@@ -8,7 +8,11 @@ public interface OrderService {
 
     OrderSummary create(OrderCreateRequest request, Long userId);
 
-    Page<OrderSummary> list(Long userId, int page, int size);
+    /**
+     * Lista pedidos. `customerId` solo lo honra el ADMIN; para otros roles se
+     * ignora y aplica el alcance propio del usuario.
+     */
+    Page<OrderSummary> list(Long userId, Long customerId, int page, int size);
 
     OrderSummary confirm(Long id);
 
