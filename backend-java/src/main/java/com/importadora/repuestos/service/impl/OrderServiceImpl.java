@@ -25,6 +25,8 @@ import com.importadora.repuestos.repository.SupplierReferenceRepository;
 import com.importadora.repuestos.repository.UserRepository;
 import com.importadora.repuestos.service.OrderService;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -61,6 +63,7 @@ public class OrderServiceImpl implements OrderService {
     private final CustodyLogRepository custodyLogs;
     private final PasswordEncoder passwordEncoder;
     private final OrderSummaryAssembler summaries;
+    private final OrderStockSupport stockSupport;
 
     public OrderServiceImpl(
             OrderRepository orders,
@@ -73,7 +76,8 @@ public class OrderServiceImpl implements OrderService {
             CustomerRepository customers,
             CustodyLogRepository custodyLogs,
             PasswordEncoder passwordEncoder,
-            OrderSummaryAssembler summaries) {
+            OrderSummaryAssembler summaries,
+            OrderStockSupport stockSupport) {
         this.orders = orders;
         this.orderLines = orderLines;
         this.products = products;
@@ -85,6 +89,7 @@ public class OrderServiceImpl implements OrderService {
         this.custodyLogs = custodyLogs;
         this.passwordEncoder = passwordEncoder;
         this.summaries = summaries;
+        this.stockSupport = stockSupport;
     }
 
     @Override
@@ -120,6 +125,7 @@ public class OrderServiceImpl implements OrderService {
         OrderEntity order = orders.save(
                 OrderEntity.pending(user.getCustomerId(), type, clientUuid));
 
+        List<OrderLineEntity> savedLines = new ArrayList<>();
         for (OrderLineRequest line : request.lines()) {
             if (line == null || line.productId() == null) {
                 throw new BusinessRuleException("Línea de pedido sin producto");
@@ -134,9 +140,14 @@ public class OrderServiceImpl implements OrderService {
                     .map(SupplierReferenceEntity::getSalePriceBs)
                     .orElseThrow(() -> new BusinessRuleException(
                             "Producto sin precio vigente: " + product.getInternalCode()));
-            orderLines.save(new OrderLineEntity(
-                    order.getId(), product.getId(), line.quantity(), price));
+            OrderLineEntity savedLine = new OrderLineEntity(
+                    order.getId(), product.getId(), line.quantity(), price);
+            orderLines.save(savedLine);
+            savedLines.add(savedLine);
         }
+
+        // Los SKU controlados retienen MAIN_STORE desde que nace el pedido.
+        stockSupport.reserveForOrder(order, savedLines);
 
         // El credito no se otorga solo: nace PENDING y lo decide un APPROVER.
         if ("CREDIT".equals(type)) {
@@ -191,6 +202,7 @@ public class OrderServiceImpl implements OrderService {
         }
         order.confirm();
         orders.save(order);
+        stockSupport.confirmReservations(order.getId());
         return summaries.toSummaries(List.of(order)).getFirst();
     }
 
@@ -230,6 +242,10 @@ public class OrderServiceImpl implements OrderService {
     public OrderSummary deliver(Long id, String pin, Long userId) {
         OrderEntity order = custodyReadyOrder(id, userId, "CONFIRMED");
         verifyPin(order, pin);
+        List<OrderLineEntity> lines = orderLines.findByOrderIdInOrderByIdAsc(
+                Collections.singletonList(order.getId()));
+        // Descuenta antes de marcar la entrega: si falta stock, el 422 revierte todo.
+        stockSupport.deductForDelivery(order, lines);
         order.deliver();
         orders.save(order);
         custodyLogs.save(CustodyLogEntity.delivery(
@@ -246,6 +262,9 @@ public class OrderServiceImpl implements OrderService {
     public OrderSummary registerReturn(Long id, String pin, Long userId) {
         OrderEntity order = custodyReadyOrder(id, userId, "DELIVERED");
         verifyPin(order, pin);
+        List<OrderLineEntity> lines = orderLines.findByOrderIdInOrderByIdAsc(
+                Collections.singletonList(order.getId()));
+        stockSupport.restoreForReturn(order, lines);
         order.markReturned();
         orders.save(order);
         custodyLogs.save(CustodyLogEntity.returned(

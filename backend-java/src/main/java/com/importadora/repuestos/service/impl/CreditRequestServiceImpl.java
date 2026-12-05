@@ -35,16 +35,19 @@ public class CreditRequestServiceImpl implements CreditRequestService {
     private final OrderRepository orders;
     private final CustomerRepository customers;
     private final OrderSummaryAssembler summaries;
+    private final OrderStockSupport stockSupport;
 
     public CreditRequestServiceImpl(
             CreditRequestRepository creditRequests,
             OrderRepository orders,
             CustomerRepository customers,
-            OrderSummaryAssembler summaries) {
+            OrderSummaryAssembler summaries,
+            OrderStockSupport stockSupport) {
         this.creditRequests = creditRequests;
         this.orders = orders;
         this.customers = customers;
         this.summaries = summaries;
+        this.stockSupport = stockSupport;
     }
 
     @Override
@@ -93,6 +96,7 @@ public class CreditRequestServiceImpl implements CreditRequestService {
         creditRequests.save(request);
         order.confirm();
         orders.save(order);
+        stockSupport.confirmReservations(order.getId());
         return toSummary(request);
     }
 
@@ -109,6 +113,7 @@ public class CreditRequestServiceImpl implements CreditRequestService {
         creditRequests.save(request);
         order.cancel();
         orders.save(order);
+        stockSupport.cancelReservations(order.getId());
         return toSummary(request);
     }
 

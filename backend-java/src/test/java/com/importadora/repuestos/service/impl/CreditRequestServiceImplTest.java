@@ -3,17 +3,27 @@ package com.importadora.repuestos.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import com.importadora.repuestos.dto.CreditRequestSummary;
 import com.importadora.repuestos.dto.OrderSummary;
 import com.importadora.repuestos.entity.CreditRequestEntity;
 import com.importadora.repuestos.entity.OrderEntity;
+import com.importadora.repuestos.entity.ReservationEntity;
 import com.importadora.repuestos.exception.BusinessRuleException;
 import com.importadora.repuestos.repository.CreditRequestRepository;
 import com.importadora.repuestos.repository.CustomerRepository;
+import com.importadora.repuestos.repository.InventoryMovementRepository;
+import com.importadora.repuestos.repository.MasterProductRepository;
 import com.importadora.repuestos.repository.OrderRepository;
+import com.importadora.repuestos.repository.ReservationRepository;
+import com.importadora.repuestos.repository.StockRepository;
+import com.importadora.repuestos.service.SettingService;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,11 +49,29 @@ class CreditRequestServiceImplTest {
     @Mock
     private OrderSummaryAssembler summaries;
 
+    @Mock
+    private StockRepository stock;
+
+    @Mock
+    private InventoryMovementRepository movements;
+
+    @Mock
+    private ReservationRepository reservations;
+
+    @Mock
+    private MasterProductRepository products;
+
+    @Mock
+    private SettingService settings;
+
     private CreditRequestServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new CreditRequestServiceImpl(creditRequests, orders, customers, summaries);
+        OrderStockSupport stockSupport =
+                new OrderStockSupport(stock, movements, reservations, products, settings);
+        service = new CreditRequestServiceImpl(
+                creditRequests, orders, customers, summaries, stockSupport);
     }
 
     @Test
@@ -101,6 +129,47 @@ class CreditRequestServiceImplTest {
         assertThatThrownBy(() -> service.list("PAGADO", 0, 20))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Estado");
+    }
+
+    @Test
+    void approveConfirmsReservations() {
+        OrderEntity order = orderWithId(pendingCreditOrder(), 10L);
+        CreditRequestEntity request = CreditRequestEntity.pending(10L);
+        ReservationEntity reservation = ReservationEntity.pending(
+                10L, 5L, 7L, 2, Instant.now().plus(1, ChronoUnit.HOURS));
+        when(creditRequests.findById(1L)).thenReturn(Optional.of(request));
+        when(orders.findById(10L)).thenReturn(Optional.of(order));
+        when(reservations.findByOrderIdAndStatus(10L, "PENDING"))
+                .thenReturn(List.of(reservation));
+        stubSummary(order);
+
+        service.approve(1L, 99L);
+
+        assertThat(reservation.getStatus()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void rejectCancelsReservations() {
+        OrderEntity order = orderWithId(pendingCreditOrder(), 10L);
+        CreditRequestEntity request = CreditRequestEntity.pending(10L);
+        ReservationEntity reservation = ReservationEntity.pending(
+                10L, 5L, 7L, 2, Instant.now().plus(1, ChronoUnit.HOURS));
+        reservation.confirm();
+        when(creditRequests.findById(1L)).thenReturn(Optional.of(request));
+        when(orders.findById(10L)).thenReturn(Optional.of(order));
+        when(reservations.findByOrderIdAndStatusIn(10L, List.of("PENDING", "CONFIRMED")))
+                .thenReturn(List.of(reservation));
+        stubSummary(order);
+
+        service.reject(1L, "sin historial", 99L);
+
+        assertThat(reservation.getStatus()).isEqualTo("CANCELLED");
+    }
+
+    private static OrderEntity orderWithId(OrderEntity order, Long id) {
+        OrderEntity withId = spy(order);
+        lenient().when(withId.getId()).thenReturn(id);
+        return withId;
     }
 
     private static OrderEntity pendingCreditOrder() {
