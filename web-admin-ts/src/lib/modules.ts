@@ -66,6 +66,13 @@ export const PANEL_MODULES: PanelModule[] = [
     roles: ['ADMIN', 'DISTRIBUTOR'],
   },
   {
+    path: '/stock',
+    to: '/stock',
+    label: 'Stock',
+    description: 'Existencias por ubicación, ajustes y movimientos.',
+    roles: ['ADMIN'],
+  },
+  {
     path: '/credits',
     to: '/credits',
     label: 'Créditos',
