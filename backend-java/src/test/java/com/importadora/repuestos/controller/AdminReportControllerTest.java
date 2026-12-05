@@ -12,9 +12,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.importadora.repuestos.config.CurrentUser;
 import com.importadora.repuestos.config.SecurityConfig;
+import com.importadora.repuestos.dto.ReceivablesReport;
 import com.importadora.repuestos.dto.SalesReport;
 import com.importadora.repuestos.service.ReportService;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +71,28 @@ class AdminReportControllerTest {
                         .startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF));
     }
 
+    @Test
+    void csvReceivablesHasSemicolonHeader() throws Exception {
+        when(reportService.receivables(null, null)).thenReturn(emptyReceivables());
+
+        mockMvc.perform(get("/api/admin/reports/receivables")
+                        .param("format", "csv")
+                        .with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(result -> assertThat(
+                                result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                        .contains("Cliente;Telefono;Zona;Saldo Bs"));
+    }
+
+    @Test
+    void invalidFormatReturns422() throws Exception {
+        mockMvc.perform(get("/api/admin/reports/stock")
+                        .param("format", "xml")
+                        .with(admin()))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
     private static SalesReport emptyReport() {
         return new SalesReport(
                 new SalesReport.SalesTotals(
@@ -76,6 +100,12 @@ class AdminReportControllerTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of());
+    }
+
+    private static ReceivablesReport emptyReceivables() {
+        return new ReceivablesReport(
+                new ReceivablesReport.ReceivablesTotals(BigDecimal.ZERO, 0),
                 List.of());
     }
 

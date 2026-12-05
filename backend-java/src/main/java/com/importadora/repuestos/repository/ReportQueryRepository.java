@@ -1,7 +1,11 @@
 package com.importadora.repuestos.repository;
 
+import com.importadora.repuestos.dto.CustomersReport;
 import com.importadora.repuestos.dto.DashboardSummary;
+import com.importadora.repuestos.dto.ImportsReport;
 import com.importadora.repuestos.dto.SalesReport;
+import com.importadora.repuestos.dto.SamplesReport;
+import com.importadora.repuestos.dto.StockReport;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -29,6 +33,14 @@ public class ReportQueryRepository {
     private static final String CREDIT = "CREDIT";
     private static final String SAMPLE = "SAMPLE";
     private static final String SIN_ZONA = "Sin zona";
+
+    /** Reservas que retienen stock: CONFIRMED o PENDING vigente. Por producto. */
+    private static final String RESERVED = """
+            coalesce((select sum(r.quantity) from reservations r
+                      where r.product_id = s.product_id
+                        and (r.status = 'CONFIRMED'
+                             or (r.status = 'PENDING' and r.expires_at > now()))), 0)
+            """;
 
     private final JdbcTemplate jdbc;
 
@@ -347,6 +359,332 @@ public class ReportQueryRepository {
         };
     }
 
+    public List<ReceivableRaw> receivables(String q, String zone) {
+        StringBuilder sql = new StringBuilder("""
+                select c.id, c.owner_name, c.phone, c.zone,
+                       c.current_balance as balance_bs,
+                       c.informative_credit_limit as credit_limit_bs,
+                       (select max(p.payment_date) from payments p
+                        where p.customer_id = c.id and p.voided = false) as last_payment_at
+                from customers c
+                where (? = '' or lower(c.owner_name) like lower(concat('%', ?, '%'))
+                       or c.phone = ? or c.carnet = ?)
+                """);
+        List<Object> params = new ArrayList<>(List.of(q, q, q, q));
+        if (zone != null) {
+            sql.append(" and c.zone = ?");
+            params.add(zone);
+        }
+        sql.append(" order by c.current_balance desc, c.id");
+        return jdbc.query(
+                sql.toString(),
+                (rs, rowNum) -> new ReceivableRaw(
+                        rs.getLong("id"),
+                        rs.getString("owner_name"),
+                        rs.getString("phone"),
+                        rs.getString("zone"),
+                        rs.getBigDecimal("balance_bs"),
+                        rs.getBigDecimal("credit_limit_bs"),
+                        instant(rs.getTimestamp("last_payment_at"))),
+                params.toArray());
+    }
+
+    public List<StockReport.StockReportRow> stock(
+            Boolean lowStock, String locationType, String zone) {
+        StringBuilder sql = new StringBuilder("""
+                select s.id, s.product_id, p.internal_code, p.description, p.brand,
+                       s.location_type, s.distributor_id, rd.name as distributor_name,
+                       s.quantity, s.min_quantity,
+                       %s as reserved,
+                       case when s.quantity > 0 then
+                         (select floor(extract(epoch from (now() - max(m.created_at))) / 86400)::int
+                          from inventory_movements m
+                          where m.product_id = s.product_id
+                            and m.location_type = s.location_type
+                            and coalesce(m.distributor_id, 0) = coalesce(s.distributor_id, 0)
+                            and m.movement_type = 'ENTRY')
+                       end as days_in_stock,
+                       case when upper(sr.cost_currency) = 'BOB' then sr.cost_original
+                            else sr.cost_original * d.tasa_cambio_usd_bs end as unit_cost,
+                       sr.sale_price_bs as unit_price,
+                       coalesce((select sum(m.quantity) from inventory_movements m
+                                 where m.product_id = s.product_id
+                                   and m.movement_type = 'EXIT'
+                                   and m.created_at >= now() - interval '30 days'), 0) as sold_30,
+                       coalesce((select sum(m.quantity) from inventory_movements m
+                                 where m.product_id = s.product_id
+                                   and m.movement_type = 'EXIT'
+                                   and m.created_at >= now() - interval '90 days'), 0) as sold_90
+                from stock s
+                join master_products p on p.id = s.product_id
+                left join regional_distributors rd on rd.id = s.distributor_id
+                left join supplier_references sr
+                       on sr.product_id = s.product_id and sr.is_current
+                left join import_documents d on d.id = sr.document_id
+                where 1 = 1
+                """.formatted(RESERVED));
+        List<Object> params = new ArrayList<>();
+        if (locationType != null) {
+            sql.append(" and s.location_type = ?");
+            params.add(locationType);
+        }
+        if (zone != null) {
+            sql.append(" and s.location_type <> 'MAIN_STORE' and rd.zone = ?");
+            params.add(zone);
+        }
+        if (Boolean.TRUE.equals(lowStock)) {
+            sql.append(" and s.min_quantity > 0 and s.quantity - ")
+                    .append(RESERVED)
+                    .append(" <= s.min_quantity");
+        }
+        sql.append(" order by p.internal_code, s.location_type, s.distributor_id");
+        return jdbc.query(
+                sql.toString(),
+                (rs, rowNum) -> {
+                    int quantity = rs.getInt("quantity");
+                    int reserved = rs.getInt("reserved");
+                    int available = Math.max(0, quantity - reserved);
+                    int minQuantity = rs.getInt("min_quantity");
+                    return new StockReport.StockReportRow(
+                            rs.getLong("id"),
+                            rs.getLong("product_id"),
+                            rs.getString("internal_code"),
+                            rs.getString("description"),
+                            rs.getString("brand"),
+                            rs.getString("location_type"),
+                            rs.getObject("distributor_id", Long.class),
+                            rs.getString("distributor_name"),
+                            quantity,
+                            reserved,
+                            available,
+                            minQuantity,
+                            minQuantity > 0 && available <= minQuantity,
+                            rs.getObject("days_in_stock", Integer.class),
+                            rs.getBigDecimal("unit_cost"),
+                            rs.getBigDecimal("unit_price"),
+                            rs.getInt("sold_30"),
+                            rs.getInt("sold_90"));
+                },
+                params.toArray());
+    }
+
+    public SamplesAggregate samples(LocalDate from, LocalDate to) {
+        StringBuilder sold = new StringBuilder("sm.status = 'SOLD'");
+        StringBuilder returned = new StringBuilder("sm.status = 'RETURNED'");
+        List<Object> soldParams = rangeParams(sold, "sm.delivered_at", from, to);
+        List<Object> returnedParams = rangeParams(returned, "sm.returned_at", from, to);
+
+        List<Object> totalsParams = new ArrayList<>();
+        totalsParams.addAll(soldParams);
+        totalsParams.addAll(soldParams);
+        totalsParams.addAll(returnedParams);
+        totalsParams.addAll(returnedParams);
+        SamplesRaw totals = jdbc.queryForObject("""
+                select
+                    coalesce(sum(case when sm.status = 'CONSIGNMENT'
+                                      then sm.quantity else 0 end), 0) as consigned_qty,
+                    count(*) filter (where sm.status = 'CONSIGNMENT') as consigned_count,
+                    coalesce(sum(case when %s then sm.quantity else 0 end), 0) as sold_qty,
+                    count(*) filter (where %s) as sold_count,
+                    coalesce(sum(case when %s then sm.quantity else 0 end), 0) as returned_qty,
+                    count(*) filter (where %s) as returned_count,
+                    coalesce(sum(case when sm.status = 'CONSIGNMENT'
+                                      then sm.quantity * sr.sale_price_bs else 0 end), 0)
+                        as consigned_value
+                from samples sm
+                left join supplier_references sr
+                       on sr.product_id = sm.product_id and sr.is_current
+                """.formatted(sold, sold, returned, returned),
+                (rs, rowNum) -> new SamplesRaw(
+                        rs.getLong("consigned_qty"),
+                        rs.getLong("consigned_count"),
+                        rs.getLong("sold_qty"),
+                        rs.getLong("sold_count"),
+                        rs.getLong("returned_qty"),
+                        rs.getLong("returned_count"),
+                        rs.getBigDecimal("consigned_value")),
+                totalsParams.toArray());
+
+        List<Object> byCustomerParams = new ArrayList<>();
+        byCustomerParams.addAll(soldParams);
+        byCustomerParams.addAll(returnedParams);
+        List<SamplesReport.SampleCustomerRow> byCustomer = jdbc.query("""
+                select c.id, c.owner_name,
+                       coalesce(sum(case when sm.status = 'CONSIGNMENT'
+                                         then sm.quantity else 0 end), 0) as consigned,
+                       coalesce(sum(case when %s then sm.quantity else 0 end), 0) as sold,
+                       coalesce(sum(case when %s then sm.quantity else 0 end), 0) as returned
+                from samples sm
+                join customers c on c.id = sm.customer_id
+                group by c.id, c.owner_name
+                order by c.owner_name, c.id
+                """.formatted(sold, returned),
+                (rs, rowNum) -> new SamplesReport.SampleCustomerRow(
+                        rs.getLong("id"),
+                        rs.getString("owner_name"),
+                        rs.getLong("consigned"),
+                        rs.getLong("sold"),
+                        rs.getLong("returned")),
+                byCustomerParams.toArray());
+
+        StringBuilder rowsSql = new StringBuilder("""
+                select sm.customer_id, c.owner_name, sm.product_id, m.internal_code,
+                       sm.quantity, sm.status, sm.delivered_at
+                from samples sm
+                join customers c on c.id = sm.customer_id
+                join master_products m on m.id = sm.product_id
+                where sm.delivered_at is not null
+                """);
+        List<Object> rowsParams = new ArrayList<>();
+        appendRange(rowsSql, rowsParams, "sm.delivered_at", from, to);
+        rowsSql.append(" order by sm.delivered_at desc, sm.id desc");
+        List<SamplesReport.SampleReportRow> rows = jdbc.query(
+                rowsSql.toString(),
+                (rs, rowNum) -> new SamplesReport.SampleReportRow(
+                        rs.getLong("customer_id"),
+                        rs.getString("owner_name"),
+                        rs.getLong("product_id"),
+                        rs.getString("internal_code"),
+                        rs.getInt("quantity"),
+                        rs.getString("status"),
+                        instant(rs.getTimestamp("delivered_at")),
+                        null),
+                rowsParams.toArray());
+
+        return new SamplesAggregate(
+                totals.consignedQty(),
+                totals.consignedCount(),
+                totals.soldQty(),
+                totals.soldCount(),
+                totals.returnedQty(),
+                totals.returnedCount(),
+                totals.consignedValue(),
+                rows,
+                byCustomer);
+    }
+
+    public ImportsAggregate imports() {
+        List<ImportRaw> rows = jdbc.query(
+                IMPORT_ROWS_SQL + " order by d.created_at desc, d.id desc limit 50",
+                (rs, rowNum) -> importRaw(rs));
+        List<ImportsReport.ImportErrorCount> errorCounts = jdbc.query("""
+                select code, count(*) as cnt from (
+                    select jsonb_array_elements_text(sp.error_codes) as code
+                    from staging_products sp
+                    where sp.document_id in (
+                        select id from import_documents order by created_at desc, id desc limit 50)
+                ) codes
+                group by code
+                order by cnt desc, code
+                """,
+                (rs, rowNum) -> new ImportsReport.ImportErrorCount(
+                        rs.getString("code"), rs.getLong("cnt")));
+        ImportsReport.PriceChanges priceChanges = jdbc.queryForObject("""
+                select count(*) as cnt,
+                       count(*) filter (where ph.new_sale_price_bs > ph.old_sale_price_bs)
+                           as increased,
+                       count(*) filter (where ph.new_sale_price_bs < ph.old_sale_price_bs)
+                           as decreased
+                from price_history ph
+                join supplier_references sr on sr.id = ph.supplier_reference_id
+                where sr.document_id in (
+                    select id from import_documents order by created_at desc, id desc limit 50)
+                """,
+                (rs, rowNum) -> new ImportsReport.PriceChanges(
+                        rs.getLong("cnt"),
+                        rs.getLong("increased"),
+                        rs.getLong("decreased")));
+        ImportRaw lastPublished = jdbc.query(
+                IMPORT_ROWS_SQL + """
+                         where d.status = 'PUBLISHED'
+                         order by d.published_at desc nulls last, d.id desc
+                         limit 1
+                        """,
+                (rs, rowNum) -> importRaw(rs)).stream().findFirst().orElse(null);
+        return new ImportsAggregate(rows, errorCounts, priceChanges, lastPublished);
+    }
+
+    public CustomersAggregate customers(LocalDate from, LocalDate to) {
+        Long newInRange = jdbc.queryForObject("""
+                select count(*) from customers
+                where (created_at at time zone 'UTC')::date >= ?
+                  and (created_at at time zone 'UTC')::date <= ?
+                """, Long.class, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to));
+        List<CustomersReport.CustomerReportRow> rows = jdbc.query("""
+                select c.id, c.owner_name, c.zone, c.active,
+                       (select max(o.created_at) from orders o
+                        where o.customer_id = c.id) as last_order_at,
+                       (select count(*) from orders o
+                        where o.customer_id = c.id) as orders_count,
+                       coalesce((select sum(ol.line_total_bs)
+                                 from orders o
+                                 join order_lines ol on ol.order_id = o.id
+                                 where o.customer_id = c.id
+                                   and o.type in ('SALE', 'CREDIT')
+                                   and exists (select 1 from custody_logs cl
+                                               where cl.order_id = o.id
+                                                 and cl.action = 'DELIVERY')), 0) as amount_bs,
+                       c.current_balance
+                from customers c
+                order by c.owner_name, c.id
+                """,
+                (rs, rowNum) -> new CustomersReport.CustomerReportRow(
+                        rs.getLong("id"),
+                        rs.getString("owner_name"),
+                        rs.getString("zone"),
+                        rs.getBoolean("active"),
+                        instant(rs.getTimestamp("last_order_at")),
+                        rs.getLong("orders_count"),
+                        rs.getBigDecimal("amount_bs"),
+                        rs.getBigDecimal("current_balance")));
+        return new CustomersAggregate(newInRange == null ? 0L : newInRange, rows);
+    }
+
+    private static final String IMPORT_ROWS_SQL = """
+            select d.id, d.file_name, p.name as profile_name, d.status, d.published_at,
+                   (select count(*) from staging_products sp
+                    where sp.document_id = d.id) as rows_total,
+                   (select count(*) from staging_products sp
+                    where sp.document_id = d.id
+                      and jsonb_array_length(sp.error_codes) > 0) as rows_skipped
+            from import_documents d
+            join import_profiles p on p.id = d.profile_id
+            """;
+
+    private static ImportRaw importRaw(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new ImportRaw(
+                rs.getLong("id"),
+                rs.getString("file_name"),
+                rs.getString("profile_name"),
+                rs.getString("status"),
+                instant(rs.getTimestamp("published_at")),
+                rs.getLong("rows_total"),
+                rs.getLong("rows_skipped"));
+    }
+
+    private static List<Object> rangeParams(
+            StringBuilder condition, String column, LocalDate from, LocalDate to) {
+        List<Object> params = new ArrayList<>();
+        appendRange(condition, params, column, from, to);
+        return params;
+    }
+
+    private static void appendRange(
+            StringBuilder sql, List<Object> params, String column, LocalDate from, LocalDate to) {
+        if (from != null) {
+            sql.append(" and ").append(column).append(" >= ?");
+            params.add(ts(from));
+        }
+        if (to != null) {
+            sql.append(" and ").append(column).append(" < ?");
+            params.add(ts(to.plusDays(1)));
+        }
+    }
+
+    private static java.time.Instant instant(java.sql.Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toInstant();
+    }
+
     private static Timestamp ts(LocalDate date) {
         return Timestamp.from(date.atStartOfDay(ZoneOffset.UTC).toInstant());
     }
@@ -355,6 +693,61 @@ public class ReportQueryRepository {
     }
 
     private record ReturnTotals(BigDecimal amountBs, long orders) {
+    }
+
+    /** Cliente con saldo y ultimo pago; el servicio deriva uso y dias. */
+    public record ReceivableRaw(
+            Long customerId,
+            String ownerName,
+            String phone,
+            String zone,
+            BigDecimal balanceBs,
+            BigDecimal creditLimitBs,
+            java.time.Instant lastPaymentAt) {
+    }
+
+    /** Totales crudos de muestras; `conversionPct` y `ageDays` los deriva el servicio. */
+    public record SamplesAggregate(
+            long consignedQty,
+            long consignedCount,
+            long soldQty,
+            long soldCount,
+            long returnedQty,
+            long returnedCount,
+            BigDecimal consignedValueBs,
+            List<SamplesReport.SampleReportRow> rows,
+            List<SamplesReport.SampleCustomerRow> byCustomer) {
+    }
+
+    private record SamplesRaw(
+            long consignedQty,
+            long consignedCount,
+            long soldQty,
+            long soldCount,
+            long returnedQty,
+            long returnedCount,
+            BigDecimal consignedValue) {
+    }
+
+    /** Documento crudo; el servicio calcula `rowsPublished`. */
+    public record ImportRaw(
+            Long documentId,
+            String fileName,
+            String profileName,
+            String status,
+            java.time.Instant publishedAt,
+            long rowsTotal,
+            long rowsSkipped) {
+    }
+
+    public record ImportsAggregate(
+            List<ImportRaw> rows,
+            List<ImportsReport.ImportErrorCount> errorCounts,
+            ImportsReport.PriceChanges priceChanges,
+            ImportRaw lastPublished) {
+    }
+
+    public record CustomersAggregate(long newInRange, List<CustomersReport.CustomerReportRow> rows) {
     }
 
     /**
