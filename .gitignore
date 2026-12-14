@@ -24,3 +24,6 @@ Thumbs.db
 # Base local de desarrollo
 *.sqlite
 *.sqlite3
+
+# IA
+.opencode/
