@@ -38,5 +38,4 @@ ENTRYPOINT ["java", \
   "-Xms128m", \
   "-XX:MaxMetaspaceSize=96m", \
   "-XX:+UseSerialGC", \
-  "-Dserver.port=${PORT:8080}", \
   "-jar", "app.jar"]

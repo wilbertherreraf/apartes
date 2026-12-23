@@ -28,6 +28,9 @@ spring:
       enabled: true
 
 app:
+  cors:
+    # Origenes permitidos para el panel web (coma-separados, admite patrones).
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   jwt:
     # Cambiar en produccion (>= 32 bytes). NUNCA versionar el valor real.
     secret: ${JWT_SECRET:dev-secret-cambiar-en-produccion-32bytes!!}
